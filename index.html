@@ -68,6 +68,15 @@
 
   #presentControls{position:absolute;left:50%;transform:translateX(-50%);bottom:22px;z-index:10;display:flex;gap:10px;align-items:center;background:rgba(16,20,28,.82);backdrop-filter:blur(10px);padding:10px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.12);transition:opacity .3s}
   #presentControls.hidden{opacity:0;pointer-events:none}
+  /* QR ระหว่างโชว์สไลด์ — สแกนอัปโหลดรูปได้ตลอดเวลา */
+  #presentQr{position:absolute;right:18px;bottom:18px;z-index:11;background:rgba(255,255,255,.96);color:#111827;border-radius:16px;padding:10px 12px 8px;text-align:center;box-shadow:0 10px 34px rgba(0,0,0,.5);width:158px}
+  #presentQr .qrImg{display:grid;place-items:center;min-height:120px}
+  #presentQr .qrImg img,#presentQr .qrImg canvas{width:124px;height:124px}
+  #presentQr .qrLbl{font-size:12px;font-weight:700;line-height:1.45;margin-top:6px}
+  #presentQr .qrSub{font-size:10px;color:#64748b;line-height:1.4}
+  #presentQr.hidden{display:none}
+  body.presenting #presentQr{bottom:20px}
+  body.presenting #caption{bottom:20px;max-width:55%}
 
   /* ---------- Sidebar ---------- */
   #sidebar{width:348px;flex-shrink:0;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
@@ -198,7 +207,13 @@
           <button class="icon" id="pcPrev" title="ภาพก่อนหน้า (←)">⏮</button>
           <button class="icon" id="pcPlay" title="เล่น / หยุด (Space)">⏸</button>
           <button class="icon" id="pcNext" title="ภาพถัดไป (→)">⏭</button>
+          <button class="ghost" id="pcQr" title="เปิด/ปิด QR สแกนอัปโหลดรูปบนจอ">📱 QR</button>
           <button class="ghost" id="pcExit" style="border-radius:999px">ออกจากโหมดโชว์ ✕</button>
+        </div>
+        <div id="presentQr" class="hidden" title="สแกนด้วยกล้องมือถือเพื่ออัปโหลดรูปขึ้นจอนี้">
+          <div class="qrImg" id="presentQrBox"></div>
+          <div class="qrLbl">📱 สแกนส่งรูปขึ้นจอ</div>
+          <div class="qrSub">อัปโหลดเข้า Cloudinary</div>
         </div>
         <div id="progressTrack"><div id="progressBar"></div></div>
       </div>
@@ -236,6 +251,7 @@
           <label><input type="checkbox" id="chkCaption" checked> แสดงชื่อไฟล์</label>
           <label><input type="checkbox" id="chkBlur"> พื้นหลังเบลอ</label>
           <label><input type="checkbox" id="chkAutoplay" checked> เล่นอัตโนมัติ</label>
+          <label><input type="checkbox" id="chkPresentQr" checked> QR สแกนส่งรูปบนจอ</label>
         </div>
       </div>
 
@@ -358,7 +374,7 @@ const els = {
   transition:$("selTransition"), fit:$("selFit"),
   kenburns:$("chkKenburns"), shuffle:$("chkShuffle"),
   clockChk:$("chkClock"), captionChk:$("chkCaption"),
-  blurChk:$("chkBlur"), autoplayChk:$("chkAutoplay"),
+  blurChk:$("chkBlur"), autoplayChk:$("chkAutoplay"), presentQrChk:$("chkPresentQr"),
   overlayText:$("overlayText"), overlayLogo:$("overlayLogo"),
   standby:$("standby"), standbyClock:$("standbyClock"), standbyDate:$("standbyDate"),
   standbyMsg:$("standbyMsg"), standbyNext:$("standbyNext"),
@@ -380,6 +396,7 @@ function loadSettings(){
   els.captionChk.checked = settings.caption !== false;
   els.blurChk.checked = !!settings.blur;
   els.autoplayChk.checked = settings.autoplay !== false;
+  if(els.presentQrChk) els.presentQrChk.checked = settings.presentQr !== false;
   els.ovText.value = settings.overlayText ?? "";
   els.ovPos.value = settings.overlayPos ?? "bottom";
   els.ovSize.value = settings.overlaySize ?? 34;
@@ -402,6 +419,7 @@ function saveSettings(){
   settings.caption = els.captionChk.checked;
   settings.blur = els.blurChk.checked;
   settings.autoplay = els.autoplayChk.checked;
+  settings.presentQr = els.presentQrChk ? els.presentQrChk.checked : true;
   settings.overlayText = els.ovText.value;
   settings.overlayPos = els.ovPos.value;
   settings.overlaySize = +els.ovSize.value || 34;
@@ -534,6 +552,7 @@ function checkSchedule(force=false){
       const v=els.mediaBox.querySelector("video"); if(v && playing) v.play().catch(()=>{});
     }
     applyOverlay();
+    if(typeof updatePresentQr === "function") updatePresentQr();
   }
   if(active){
     els.standbyClock.textContent = now.toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit",hour12:false});
@@ -782,9 +801,30 @@ function enterPresent(){
   presenting=true;
   document.body.classList.add("presenting");
   document.documentElement.requestFullscreen?.().catch(()=>{});
+  updatePresentQr();
   showControlsBriefly();
   if(els.autoplayChk.checked && !playing) setPlaying(true);
 }
+let presentQrBuilt = false;
+function buildPresentQr(){
+  if(presentQrBuilt) return;
+  const box = $("presentQrBox");
+  if(!box || !window.QRCode) return;
+  box.innerHTML = "";
+  try{ new QRCode(box, { text: uploadPageUrl(), width: 124, height: 124, correctLevel: QRCode.CorrectLevel.M }); presentQrBuilt = true; }
+  catch(e){ box.innerHTML = '<div style="font-size:11px;color:#333;padding:8px">QR โหลดไม่ได้<br>ใช้ปุ่ม QR ด้านบน</div>'; }
+}
+function updatePresentQr(){
+  const on = presenting && els.presentQrChk && els.presentQrChk.checked && !standbyActive;
+  $("presentQr").classList.toggle("hidden", !on);
+  if(on) buildPresentQr();
+}
+$("pcQr").addEventListener("click", e => {
+  e.stopPropagation();
+  if(els.presentQrChk){ els.presentQrChk.checked = !els.presentQrChk.checked; saveSettings(); }
+  updatePresentQr(); showControlsBriefly();
+});
+if(els.presentQrChk) els.presentQrChk.addEventListener("change", () => { saveSettings(); updatePresentQr(); });
 function exitPresent(){
   presenting=false;
   document.body.classList.remove("presenting","showCursor");
