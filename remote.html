@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>รีโมทควบคุม — โชว์ภาพขึ้นจอ</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Segoe UI","Leelawadee UI",Tahoma,sans-serif;background:#0b0d12;color:#eef1f8;min-height:100vh;padding:18px}
+  .wrap{max-width:520px;margin:0 auto}
+  h1{font-size:21px;text-align:center;margin-bottom:4px}
+  .sub{text-align:center;color:#98a2b8;font-size:13px;margin-bottom:18px;line-height:1.7}
+  .status{background:#141821;border:1px solid #262e42;border-radius:16px;padding:16px;margin-bottom:18px}
+  .status .row1{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  .dot{width:11px;height:11px;border-radius:50%;background:#f87171;display:inline-block;margin-right:7px}
+  .dot.on{background:#4ade80}
+  #connText{font-size:14px;font-weight:600}
+  #stateBadge{font-size:12px;background:#1a2030;border:1px solid #262e42;border-radius:999px;padding:4px 12px;color:#98a2b8}
+  #nowName{font-size:15px;word-break:break-all;line-height:1.6}
+  #nowMeta{font-size:12px;color:#98a2b8;margin-top:5px}
+  .grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+  button{font-family:inherit;cursor:pointer;border:none;border-radius:16px;background:#1a2030;color:#eef1f8;padding:20px 8px;font-size:15px;transition:.15s;border:1px solid #262e42}
+  button:hover{background:#232b40}
+  button:active{transform:scale(.96)}
+  button .ic{display:block;font-size:26px;margin-bottom:6px}
+  button.wide{background:linear-gradient(90deg,#0ea5e9,#6366f1);font-weight:700;border:none}
+  button.danger{background:transparent;color:#f87171}
+  .note{font-size:12px;color:#98a2b8;line-height:1.8;text-align:center;margin-top:8px}
+  #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;background:#1d2740;border:1px solid #5b8cff;color:#fff;padding:10px 20px;border-radius:999px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:50}
+  #toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>📱 รีโมทควบคุมโชว์ภาพ</h1>
+  <div class="sub">ใช้มือถือใน Wi-Fi เดียวกับเครื่องที่โชว์ภาพ<br>ต้องเปิดหน้าโชว์ภาพไว้ที่เครื่องนั้นก่อน</div>
+
+  <div class="status">
+    <div class="row1">
+      <span><span class="dot" id="dot"></span><span id="connText">กำลังเชื่อมต่อ…</span></span>
+      <span id="stateBadge">—</span>
+    </div>
+    <div id="nowName">ยังไม่มีข้อมูลจากหน้าจอโชว์</div>
+    <div id="nowMeta">อัปเดตล่าสุด: —</div>
+  </div>
+
+  <div class="grid">
+    <button id="btnFirst"><span class="ic">⏮</span>ภาพแรก</button>
+    <button id="btnPrev"><span class="ic">◀</span>ก่อนหน้า</button>
+    <button id="btnNext"><span class="ic">▶</span>ถัดไป</button>
+  </div>
+  <div class="grid2">
+    <button id="btnToggle" class="wide"><span class="ic" id="toggleIcon">⏸</span><span id="toggleLabel">หยุดชั่วคราว</span></button>
+    <button id="btnLast"><span class="ic">⏭</span>ภาพสุดท้าย</button>
+  </div>
+  <div class="grid2">
+    <button id="btnPresent"><span class="ic">⛶</span>โหมดโชว์ขึ้นจอ</button>
+    <button id="btnExit" class="danger"><span class="ic">✕</span>ออกจากโหมดโชว์</button>
+  </div>
+
+  <div class="note">ปุ่มต่าง ๆ จะส่งคำสั่งไปที่หน้าจอโชว์ทันที<br>หากสถานะไม่ขึ้น ให้ตรวจว่าเปิดหน้าเว็บโชว์ภาพไว้และอยู่ Wi-Fi เดียวกัน</div>
+</div>
+<div id="toast">ส่งคำสั่งแล้ว</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let toastTimer = null;
+function toast(msg){
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove("show"), 1200);
+}
+async function send(action, label){
+  try{
+    const r = await fetch("/api/command", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ action }) });
+    const j = await r.json();
+    toast(j.ok ? ("ส่งแล้ว: " + label) : "ส่งคำสั่งไม่สำเร็จ");
+  }catch(e){ toast("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้"); }
+}
+$("btnNext").onclick = () => send("next", "ภาพถัดไป");
+$("btnPrev").onclick = () => send("prev", "ภาพก่อนหน้า");
+$("btnFirst").onclick = () => send("first", "ภาพแรก");
+$("btnLast").onclick = () => send("last", "ภาพสุดท้าย");
+$("btnPresent").onclick = () => send("present", "โหมดโชว์ขึ้นจอ");
+$("btnExit").onclick = () => send("exit", "ออกจากโหมดโชว์");
+$("btnToggle").onclick = async () => {
+  // ใช้สถานะล่าสุดตัดสิน play/pause ให้ตรงกับหน้าจอ
+  let action = "toggle";
+  try{
+    const s = await (await fetch("/api/state", { cache:"no-store" })).json();
+    if (typeof s.playing === "boolean") action = s.playing ? "pause" : "play";
+  }catch(e){}
+  send(action, action === "pause" ? "หยุดชั่วคราว" : "เล่นต่อ");
+};
+
+async function poll(){
+  try{
+    const s = await (await fetch("/api/state", { cache:"no-store" })).json();
+    const fresh = s.serverTs && (Date.now() - s.serverTs < 6000);
+    $("dot").classList.toggle("on", !!fresh);
+    $("connText").textContent = fresh ? "เชื่อมต่อหน้าจอโชว์อยู่" : "ไม่พบหน้าจอโชว์ — เปิดหน้าโชว์ภาพไว้ก่อน";
+    if (s.standby) { $("stateBadge").textContent = "🌙 นอกเวลาโชว์"; }
+    else if (s.presenting) { $("stateBadge").textContent = "⛶ กำลังโชว์เต็มจอ"; }
+    else { $("stateBadge").textContent = s.playing ? "▶ กำลังเล่น" : "⏸ หยุดอยู่"; }
+    $("nowName").textContent = s.name ? ("🖼️ " + s.name) : "ยังไม่มีข้อมูลจากหน้าจอโชว์";
+    $("nowMeta").textContent = (s.count ? `ภาพที่ ${(s.index ?? 0) + 1} / ${s.count}` : "—") +
+      (s.serverTs ? " • อัปเดต " + new Date(s.serverTs).toLocaleTimeString("th-TH") + " น." : "");
+    $("toggleIcon").textContent = s.playing ? "⏸" : "▶";
+    $("toggleLabel").textContent = s.playing ? "หยุดชั่วคราว" : "เล่นต่อ";
+  }catch(e){
+    $("dot").classList.remove("on");
+    $("connText").textContent = "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้";
+  }
+}
+poll(); setInterval(poll, 1000);
+</script>
+</body>
+</html>

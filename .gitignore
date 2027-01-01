@@ -1,0 +1,8 @@
+node_modules/
+.vercel/
+*.log
+.DS_Store
+# ไฟล์เฉพาะเครื่อง — ไม่ขึ้น Vercel (เว็บยังรันได้ ภาพตัวอย่างในเว็บใช้แทน)
+เปิดเว็บโชว์ภาพ.bat
+server.js
+photos/
