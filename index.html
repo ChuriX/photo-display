@@ -115,6 +115,7 @@
   .row:last-child{margin-bottom:0}
   .row .val{font-size:13px;color:var(--text);min-width:44px;font-variant-numeric:tabular-nums}
   .checks{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .checks label{min-width:0;line-height:1.5}
   #playlist{flex:0 0 auto;overflow:visible;padding:12px;min-height:0}
   #playlist::-webkit-scrollbar{width:9px}
   #playlist::-webkit-scrollbar-thumb{background:#2b3449;border-radius:99px}
@@ -139,6 +140,7 @@
   .txtIn:focus{outline:none;border-color:var(--accent)}
   input[type=number].txtIn{flex:none;width:74px}
   input[type=time].txtIn{flex:1 1 118px;min-width:104px;width:auto;color-scheme:dark}
+  #inpStartTime,#inpEndTime{min-width:0}
   /* แถวเวลาเปิด–ปิดจอ: ป้าย+ช่องเวลาไม่ดันตกขอบ */
   .row .timeLbl{flex:0 0 auto;font-size:13px;color:var(--muted)}
   #overlayText{position:absolute;z-index:7;pointer-events:none;text-shadow:0 2px 14px rgba(0,0,0,.75);white-space:pre-line;line-height:1.45}
@@ -1326,5 +1328,3 @@ setInterval(pollUploaded, 4000);
 </script>
 </body>
 </html>
-  .checks label{min-width:0;line-height:1.5}
-  #inpStartTime,#inpEndTime{min-width:0}
