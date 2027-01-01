@@ -22,7 +22,8 @@
   button.icon{width:40px;height:40px;padding:0;display:grid;place-items:center;font-size:17px;border-radius:50%}
   button.active{background:var(--accent);color:#fff}
   input[type=range]{accent-color:var(--accent);width:130px}
-  select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px;font-family:inherit}
+  input[type=range]{accent-color:var(--accent);flex:1 1 80px;min-width:56px;width:auto}
+  select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px;font-family:inherit;min-width:0}
   label{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none}
   input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px;cursor:pointer}
 
@@ -108,7 +109,8 @@
   .sideSection h3{font-size:14px;margin-bottom:12px;color:var(--accent2);letter-spacing:.4px}
   .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;min-width:0}
   .row > *{min-width:0}
-  .row select{flex:1 1 140px;max-width:100%}
+  .row span{flex:0 0 auto}
+  .row select{flex:1 1 108px;max-width:100%}
   .row button{flex:0 1 auto;white-space:normal}
   .row:last-child{margin-bottom:0}
   .row .val{font-size:13px;color:var(--text);min-width:44px;font-variant-numeric:tabular-nums}
@@ -377,14 +379,18 @@
         <h3>🕐 ตารางเวลาเปิด–ปิดจอ</h3>
         <label style="margin-bottom:12px"><input type="checkbox" id="chkSchedule"> เปิดใช้ตารางเวลา (นอกเวลาจะแสดงนาฬิกาแทนภาพ)</label>
         <div class="row">
-          <span style="font-size:13px;color:var(--muted);width:52px">เริ่มโชว์</span>
-          <input type="time" class="txtIn" id="inpStartTime" value="08:00">
-          <span style="font-size:13px;color:var(--muted)">ปิดจอ</span>
-          <input type="time" class="txtIn" id="inpEndTime" value="18:00">
+          <div style="flex:1 1 0;min-width:0">
+            <div style="font-size:12px;color:var(--muted);margin-bottom:5px">เริ่มโชว์</div>
+            <input type="time" class="txtIn" id="inpStartTime" value="08:00" style="width:100%">
+          </div>
+          <div style="flex:1 1 0;min-width:0">
+            <div style="font-size:12px;color:var(--muted);margin-bottom:5px">ปิดจอ</div>
+            <input type="time" class="txtIn" id="inpEndTime" value="18:00" style="width:100%">
+          </div>
         </div>
         <div class="row" style="margin-bottom:0">
-          <span style="font-size:13px;color:var(--muted);width:52px">ข้อความพักจอ</span>
-          <input type="text" class="txtIn" id="inpStandbyMsg" placeholder="เช่น ปิดทำการ — เปิดอีกครั้ง 08:00 น.">
+          <span style="font-size:13px;color:var(--muted);flex:0 0 78px">ข้อความพักจอ</span>
+          <input type="text" class="txtIn" id="inpStandbyMsg" placeholder="เช่น ปิดทำการ — เปิดอีกครั้ง 08:00 น." style="flex:1 1 0;min-width:0">
         </div>
         <div class="warn" id="scheduleWarn">⚠️ เวลาเริ่มและปิดจอเป็นเวลาเดียวกัน ระบบจะถือว่าเปิดตลอด 24 ชั่วโมง</div>
       </div>
@@ -1320,3 +1326,5 @@ setInterval(pollUploaded, 4000);
 </script>
 </body>
 </html>
+  .checks label{min-width:0;line-height:1.5}
+  #inpStartTime,#inpEndTime{min-width:0}
