@@ -49,13 +49,11 @@
   #mediaBox.fit-cover img,#mediaBox.fit-cover video{object-fit:cover}
   #mediaBox.fit-original img,#mediaBox.fit-original video{width:auto;height:auto;max-width:none}
   /* โหมดโชว์ขึ้นจอ/ทีวี: ภาพเดี่ยวเต็มจอเสมอ (ไม่มีแถบดำ) เว้นแต่ผู้ใช้ตั้ง "ขนาดจริง" เอง */
-  /* โหมดโชว์: รูปแนวนอน/จัตุรัสเต็มจอแบบตัดขอบน้อย (cover) ส่วนรูปแนวตั้งใช้ contain ไม่ซูมตัดหัว-ท้าย (คลาส autoContain ใส่โดย JS จากขนาดจริงของไฟล์) */
-  body.presenting #mediaBox:not(.gridMode):not(.autoContain):not(.fit-contain) img,body.presenting #mediaBox:not(.gridMode):not(.autoContain):not(.fit-contain) video,
-  body.tvMode #mediaBox:not(.gridMode):not(.autoContain):not(.fit-contain) img,body.tvMode #mediaBox:not(.gridMode):not(.autoContain):not(.fit-contain) video{object-fit:cover;width:100%;height:100%}
-  body.presenting #mediaBox.autoContain:not(.gridMode) img,body.presenting #mediaBox.autoContain:not(.gridMode) video,
-  body.tvMode #mediaBox.autoContain:not(.gridMode) img,body.tvMode #mediaBox.autoContain:not(.gridMode) video{object-fit:contain !important}
-  body.presenting #mediaBox.fit-contain:not(.gridMode) img,body.presenting #mediaBox.fit-contain:not(.gridMode) video,
-  body.tvMode #mediaBox.fit-contain:not(.gridMode) img,body.tvMode #mediaBox.fit-contain:not(.gridMode) video{object-fit:contain !important}
+  /* โหมดโชว์ขึ้นจอ/ทีวี: แสดงเต็มรูปเสมอ ไม่ซูม ไม่ตัดขอบ (contain) ทุกสัดส่วน เว้นแต่ผู้ใช้ตั้ง "ขนาดจริง" เอง */
+  body.presenting #mediaBox:not(.gridMode) img,body.presenting #mediaBox:not(.gridMode) video,
+  body.tvMode #mediaBox:not(.gridMode) img,body.tvMode #mediaBox:not(.gridMode) video{object-fit:contain !important;width:100%;height:100%}
+  body.presenting #mediaBox.gridMode .cell img,body.presenting #mediaBox.gridMode .cell video,
+  body.tvMode #mediaBox.gridMode .cell img,body.tvMode #mediaBox.gridMode .cell video{object-fit:contain !important}
   body.presenting #mediaBox.fit-original:not(.gridMode) img,body.presenting #mediaBox.fit-original:not(.gridMode) video,
   body.tvMode #mediaBox.fit-original:not(.gridMode) img,body.tvMode #mediaBox.fit-original:not(.gridMode) video{width:auto;height:auto;max-width:none;object-fit:contain}
   /* ซ่อนนาฬิกา/ตัวนับ/ชื่อไฟล์อัตโนมัติระหว่างโชว์ โผล่เฉพาะตอนขยับเมาส์/กดปุ่ม */
@@ -69,7 +67,7 @@
   #mediaBox.grid2x1{grid-template-columns:1fr 1fr;grid-template-rows:1fr}
   #mediaBox.grid1x3{grid-template-columns:1fr;grid-template-rows:1fr 1fr 1fr}
   #mediaBox .cell{overflow:hidden;background:#0b0d12;border-radius:10px;display:grid;place-items:center;min-height:0;min-width:0}
-  #mediaBox .cell img,#mediaBox .cell video{width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;min-width:0;min-height:0;justify-self:stretch;align-self:stretch}
+  #mediaBox .cell img,#mediaBox .cell video{width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;min-width:0;min-height:0;justify-self:stretch;align-self:stretch}
   #mediaBox.fit-contain .cell img,#mediaBox.fit-contain .cell video{object-fit:contain}
   #mediaBox .cell.main{outline:3px solid var(--accent);outline-offset:-3px}
   #mediaBox .cellName{position:absolute;left:8px;bottom:8px;right:8px;font-size:11px;color:#fff;background:rgba(0,0,0,.55);padding:4px 8px;border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
@@ -331,7 +329,7 @@
           <span style="font-size:13px;color:var(--muted);width:86px">ขนาดภาพ</span>
           <select id="selFit">
             <option value="contain">พอดีจอ ไม่ตัดภาพ</option>
-            <option value="cover">เต็มจอ ตัดขอบทิ้ง</option>
+            <option value="cover" disabled>เต็มจอ ตัดขอบทิ้ง (ปิดไว้ — ไม่ซูม)</option>
             <option value="original">ขนาดจริงตามไฟล์</option>
           </select>
         </div>
@@ -345,9 +343,9 @@
             <option value="grid1x3">แนวตั้ง 3 ภาพ (บน–ล่าง)</option>
           </select>
         </div>
-        <div style="font-size:11px;color:var(--muted);line-height:1.7;margin:-4px 0 10px">รองรับภาพตั้ง นอน จัตุรัส และพาโนรามา — โหมดเต็มจอจะตัดขอบ, พอดีจอจะไม่ตัดภาพ, พื้นหลังเบลอจะเติมส่วนว่างให้สวย</div>
+        <div style="font-size:11px;color:var(--muted);line-height:1.7;margin:-4px 0 10px">รองรับภาพตั้ง นอน จัตุรัส และพาโนรามา — แสดงเต็มรูป ไม่ซูม ไม่ตัดขอบ พื้นหลังเบลอจะเติมส่วนว่างให้สวย</div>
         <div class="checks">
-          <label><input type="checkbox" id="chkKenburns"> ซูมช้า ๆ (Ken Burns)</label>
+          <label><input type="checkbox" id="chkKenburns" disabled> ซูมช้า ๆ (ปิดไว้)</label>
           <label><input type="checkbox" id="chkShuffle"> สุ่มลำดับภาพ</label>
           <label><input type="checkbox" id="chkClock" checked> แสดงนาฬิกา</label>
           <label><input type="checkbox" id="chkCaption" checked> แสดงชื่อไฟล์</label>
@@ -495,9 +493,9 @@ function loadSettings(){
   try{ Object.assign(settings, JSON.parse(localStorage.getItem("pd-settings")||"{}")); }catch(e){}
   els.interval.value = settings.interval ?? 5;
   els.transition.value = settings.transition ?? "fade";
-  els.fit.value = settings.fit ?? "contain";
+  els.fit.value = (settings.fit === "original") ? "original" : "contain";
   if(els.layout) els.layout.value = settings.layout ?? "single";
-  els.kenburns.checked = !!settings.kenburns;
+  els.kenburns.checked = false;
   els.shuffle.checked = !!settings.shuffle;
   els.clockChk.checked = settings.clock !== false;
   els.captionChk.checked = settings.caption !== false;
@@ -519,9 +517,9 @@ function loadSettings(){
 function saveSettings(){
   settings.interval = +els.interval.value;
   settings.transition = els.transition.value;
-  settings.fit = els.fit.value;
+  settings.fit = (els.fit.value === "original") ? "original" : "contain";
   settings.layout = els.layout ? els.layout.value : "single";
-  settings.kenburns = els.kenburns.checked;
+  settings.kenburns = false;
   settings.shuffle = els.shuffle.checked;
   settings.clock = els.clockChk.checked;
   settings.caption = els.captionChk.checked;
@@ -541,7 +539,7 @@ function saveSettings(){
 }
 function applySettings(render=true){
   els.valInterval.textContent = els.interval.value + " วิ";
-  els.mediaBox.className = "fit-" + els.fit.value;
+  els.mediaBox.className = "fit-" + ((els.fit.value === "original") ? "original" : "contain");
   els.clock.style.display = els.clockChk.checked && items.length ? "block":"none";
   els.caption.style.display = els.captionChk.checked && items.length ? "block":"none";
   els.backdrop.classList.toggle("on", els.blurChk.checked && items.length>0);
@@ -812,7 +810,7 @@ function showItem(idx, dir=1){
       const tr = els.transition.value;
       if(tr === "fade") cel.classList.add("anim-fade");
       else if(tr === "slide") cel.classList.add("anim-slide");
-      else if(tr === "zoom") cel.classList.add("anim-zoom");
+      else if(tr === "zoom") cel.classList.add("anim-fade");
       cell.appendChild(cel);
       if(els.captionChk.checked){
         const nm = document.createElement("div"); nm.className = "cellName"; nm.textContent = g.name; cell.appendChild(nm);
@@ -854,12 +852,8 @@ function showItem(idx, dir=1){
   void el.offsetWidth;
   if(tr==="fade") el.classList.add("anim-fade");
   else if(tr==="slide") el.classList.add("anim-slide");
-  else if(tr==="zoom") el.classList.add("anim-zoom");
-  if(els.kenburns.checked && it.type.startsWith("image")){
-    el.style.setProperty("--dur", intervalSec()+"s");
-    el.classList.add("kenburns");
-    if(currentIndex%2===1) el.classList.add("kenburns-rev");
-  }
+  else if(tr==="zoom") el.classList.add("anim-fade");
+  /* ปิดการซูมช้าๆ (Ken Burns) ตามที่ผู้ใช้ขอ ไม่ใส่แอนิเมชันขยายภาพ */
   // backdrop
   if(it.type.startsWith("image")) els.backdrop.style.backgroundImage=`url(${it.url})`;
   else els.backdrop.style.backgroundImage="none";
