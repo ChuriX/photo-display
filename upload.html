@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>อัปโหลดรูปขึ้นจอ</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Segoe UI","Leelawadee UI",Tahoma,sans-serif;background:#0b0d12;color:#eef1f8;min-height:100vh;padding:20px}
+  .wrap{max-width:520px;margin:0 auto}
+  h1{font-size:22px;text-align:center;margin-bottom:6px}
+  .sub{text-align:center;color:#98a2b8;font-size:14px;line-height:1.7;margin-bottom:20px}
+  .nameBox{background:#141821;border:1px solid #262e42;border-radius:16px;padding:16px;margin-bottom:16px}
+  .nameBox label{font-size:13px;color:#98a2b8;display:block;margin-bottom:8px}
+  .nameBox input{width:100%;background:#1a2030;border:1px solid #262e42;border-radius:10px;padding:12px;color:#eef1f8;font-size:16px;font-family:inherit}
+  .nameBox input:focus{outline:none;border-color:#5b8cff}
+  .drop{border:2px dashed #33405c;border-radius:20px;padding:34px 18px;text-align:center;background:#10141d;cursor:pointer;transition:.15s}
+  .drop:hover,.drop.over{border-color:#38bdf8;background:#131b2c}
+  .drop .ic{font-size:48px;margin-bottom:10px}
+  .drop .t1{font-size:17px;font-weight:600;margin-bottom:6px}
+  .drop .t2{font-size:13px;color:#98a2b8;line-height:1.7}
+  .previews{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+  .previews figure{position:relative;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4/3}
+  .previews img,.previews video{width:100%;height:100%;object-fit:cover;display:block}
+  .previews .rm{position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:50%;border:none;background:rgba(0,0,0,.65);color:#fff;font-size:14px;cursor:pointer}
+  .bar{height:10px;background:#1a2030;border-radius:99px;overflow:hidden;margin-top:18px;display:none}
+  .bar.on{display:block}
+  .bar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#0ea5e9,#6366f1);transition:width .2s}
+  .status{font-size:14px;color:#98a2b8;text-align:center;margin-top:12px;line-height:1.7;min-height:24px}
+  .status.ok{color:#4ade80}
+  .status.err{color:#f87171}
+  button.send{width:100%;margin-top:18px;padding:16px;font-size:17px;font-weight:700;border:none;border-radius:16px;background:linear-gradient(90deg,#0ea5e9,#6366f1);color:#fff;cursor:pointer}
+  button.send:disabled{opacity:.45;cursor:not-allowed}
+  .queue{margin-top:22px;background:#141821;border:1px solid #262e42;border-radius:16px;padding:16px}
+  .queue h3{font-size:14px;color:#38bdf8;margin-bottom:10px}
+  .queue .row{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid #1f2739;font-size:13px}
+  .queue .row:last-child{border-bottom:none}
+  .queue img{width:52px;height:38px;object-fit:cover;border-radius:7px;background:#000}
+  .queue .nm{flex:1;word-break:break-all;line-height:1.5}
+  .queue .st{font-size:11px;border-radius:99px;padding:3px 9px;background:#1a2030;color:#98a2b8;white-space:nowrap}
+  .queue .st.done{background:rgba(74,222,128,.15);color:#4ade80}
+  .queue .st.wait{background:rgba(251,191,36,.15);color:#fbbf24}
+  .hint{font-size:12px;color:#5b657d;text-align:center;margin-top:14px;line-height:1.8}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>📤 อัปโหลดรูปขึ้นจอ</h1>
+  <div class="sub">เลือกรูป/วิดีโอจากมือถือของคุณ<br>รูปจะไปขึ้นโชว์บนจอใหญ่ให้อัตโนมัติ</div>
+
+  <div class="nameBox">
+    <label>ชื่อของคุณ (แสดงกำกับรูป)</label>
+    <input type="text" id="uploaderName" maxlength="40" placeholder="เช่น น้องมิ้นท์ / ครอบครัวสุขใจ">
+  </div>
+
+  <div class="drop" id="dropZone">
+    <div class="ic">🖼️</div>
+    <div class="t1">แตะเพื่อเลือกรูป / วิดีโอ</div>
+    <div class="t2">เลือกได้หลายรูป (JPG, PNG, WebP, MP4)<br>หรือลากไฟล์มาวางที่นี่</div>
+  </div>
+  <input type="file" id="fileInput" accept="image/*,video/*" multiple hidden>
+  <div class="previews" id="previews"></div>
+
+  <div class="bar" id="bar"><i id="barFill"></i></div>
+  <div class="status" id="status"></div>
+  <button class="send" id="btnSend" disabled>🚀 ส่งรูปขึ้นจอ</button>
+
+  <div class="queue">
+    <h3>🗂️ รูปที่ส่งขึ้นจอแล้ว</h3>
+    <div id="queueList"><div style="color:#5b657d;font-size:13px;padding:6px 0">ยังไม่มีรายการ</div></div>
+  </div>
+
+  <div class="hint">รูปจะแสดงบนจอตามลำดับที่ส่งเข้ามา<br>เปิดหน้าเว็บโชว์ภาพทิ้งไว้ที่เครื่องแสดงผล</div>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const fileInput = $("fileInput"), previewsEl = $("previews"), btnSend = $("btnSend");
+const statusEl = $("status"), barEl = $("bar"), barFill = $("barFill");
+let selected = [];   // {file, url}
+
+function setStatus(msg, cls){
+  statusEl.textContent = msg || "";
+  statusEl.className = "status" + (cls ? " " + cls : "");
+}
+function renderPreviews(){
+  previewsEl.innerHTML = "";
+  selected.forEach((s, i) => {
+    const fig = document.createElement("figure");
+    const media = s.file.type.startsWith("video")
+      ? `<video src="${s.url}" muted playsinline></video>`
+      : `<img src="${s.url}" alt="">`;
+    fig.innerHTML = media + `<button class="rm" title="เอาออก">✕</button>`;
+    fig.querySelector(".rm").addEventListener("click", () => {
+      URL.revokeObjectURL(s.url); selected.splice(i, 1); renderPreviews();
+    });
+    previewsEl.appendChild(fig);
+  });
+  btnSend.disabled = selected.length === 0;
+}
+function addFiles(list){
+  for (const f of [...list]) {
+    if (!f.type.startsWith("image/") && !f.type.startsWith("video/")) continue;
+    selected.push({ file: f, url: URL.createObjectURL(f) });
+  }
+  renderPreviews();
+  if (selected.length) setStatus(`เลือกไว้ ${selected.length} รายการ — กดปุ่มด้านล่างเพื่อส่งขึ้นจอ`);
+}
+$("dropZone").addEventListener("click", () => fileInput.click());
+fileInput.addEventListener("change", e => { addFiles(e.target.files); e.target.value = ""; });
+["dragover", "dragenter"].forEach(ev => $("dropZone").addEventListener(ev, e => { e.preventDefault(); $("dropZone").classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => $("dropZone").addEventListener(ev, e => { e.preventDefault(); $("dropZone").classList.remove("over"); }));
+$("dropZone").addEventListener("drop", e => addFiles(e.dataTransfer.files));
+
+async function uploadOne(file, name, onProgress){
+  return new Promise((resolve, reject) => {
+    const fd = new FormData();
+    fd.append("file", file, file.name);
+    fd.append("uploader", name || "");
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/upload");
+    xhr.upload.onprogress = e => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    xhr.onload = () => {
+      try {
+        const j = JSON.parse(xhr.responseText || "{}");
+        if (xhr.status >= 200 && xhr.status < 300 && j.ok) resolve(j);
+        else reject(new Error(j.error || ("HTTP " + xhr.status)));
+      } catch (err) { reject(err); }
+    };
+    xhr.onerror = () => reject(new Error("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้"));
+    xhr.send(fd);
+  });
+}
+
+btnSend.addEventListener("click", async () => {
+  if (!selected.length) return;
+  btnSend.disabled = true;
+  barEl.classList.add("on");
+  const name = $("uploaderName").value.trim();
+  const total = selected.length;
+  let done = 0, failed = 0;
+  for (const s of [...selected]) {
+    barFill.style.width = "0%";
+    try {
+      const res = await uploadOne(s.file, name, p => { barFill.style.width = Math.round(p * 100) + "%"; });
+      done++; addQueueItem(res);
+    } catch (e) { failed++; }
+    const idx = selected.indexOf(s);
+    if (idx >= 0) { URL.revokeObjectURL(s.url); selected.splice(idx, 1); }
+    renderPreviews();
+    barFill.style.width = Math.round(((done + failed) / total) * 100) + "%";
+  }
+  btnSend.disabled = selected.length === 0;
+  if (failed === 0) setStatus(`✅ ส่งขึ้นจอแล้ว ${done} รูป — รอสักครู่ รูปจะแสดงบนจอใหญ่`, "ok");
+  else if (done > 0) setStatus(`ส่งสำเร็จ ${done} รูป, ไม่สำเร็จ ${failed} รูป`, "err");
+  else setStatus("❌ ส่งไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่", "err");
+  setTimeout(() => barEl.classList.remove("on"), 1200);
+  refreshQueue();
+});
+
+function addQueueItem(res){
+  const list = $("queueList");
+  if (list.querySelector("div") && list.children.length === 1 && list.textContent.includes("ยังไม่มี")) list.innerHTML = "";
+  const row = document.createElement("div");
+  row.className = "row";
+  const media = (res.type || "").startsWith("video")
+    ? `<video src="${res.url}" muted playsinline preload="metadata"></video>`
+    : `<img src="${res.url}" alt="">`;
+  row.innerHTML = `${media}<div class="nm">${escapeHtml(res.name || "")}</div><span class="st done">ขึ้นจอแล้ว ✓</span>`;
+  list.prepend(row);
+}
+async function refreshQueue(){
+  try {
+    const r = await fetch("/api/photos", { cache: "no-store" });
+    const data = await r.json();
+    const files = (data.files || []).filter(f => f.fromUpload);
+    const list = $("queueList");
+    if (!files.length) { list.innerHTML = '<div style="color:#5b657d;font-size:13px;padding:6px 0">ยังไม่มีรายการ</div>'; return; }
+    list.innerHTML = "";
+    [...files].reverse().forEach(f => {
+      const row = document.createElement("div"); row.className = "row";
+      const media = f.type.startsWith("video")
+        ? `<video src="${f.url}" muted playsinline preload="metadata"></video>`
+        : `<img src="${f.url}" alt="">`;
+      row.innerHTML = `${media}<div class="nm">${escapeHtml(f.name)}</div><span class="st done">ขึ้นจอแล้ว ✓</span>`;
+      list.appendChild(row);
+    });
+  } catch (e) {}
+}
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c])); }
+refreshQueue();
+setInterval(refreshQueue, 8000);
+</script>
+</body>
+</html>

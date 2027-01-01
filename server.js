@@ -10,6 +10,8 @@ const PORT = parseInt(process.argv[2] || process.env.PORT || "5173", 10);
 const ROOT = __dirname;
 const PHOTOS_DIR = path.join(ROOT, "photos");
 fs.mkdirSync(PHOTOS_DIR, { recursive: true });
+const UPLOADS_DIR = path.join(ROOT, "uploads");
+fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 
 const TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -74,20 +76,89 @@ const server = http.createServer((req, res) => {
     // ---- Folder slideshow API ----
     if (p === "/api/photos" && req.method === "GET") {
       const files = [];
-      for (const name of fs.readdirSync(PHOTOS_DIR)) {
+      const scan = (dir, urlPrefix, fromUpload) => {
+        let names = [];
+        try { names = fs.readdirSync(dir); } catch { return; }
+        for (const name of names) {
         const ext = path.extname(name).toLowerCase();
         if (!MEDIA_EXT[ext]) continue;
         try {
-          const st = fs.statSync(path.join(PHOTOS_DIR, name));
-          if (st.isFile()) files.push({ name, url: "/media/" + encodeURIComponent(name), type: MEDIA_EXT[ext], size: st.size });
+          const st = fs.statSync(path.join(dir, name));
+          if (st.isFile()) files.push({ name, url: urlPrefix + encodeURIComponent(name), type: MEDIA_EXT[ext], size: st.size, fromUpload });
         } catch {}
       }
+      };
+      scan(PHOTOS_DIR, "/media/", false);
+      scan(UPLOADS_DIR, "/uploads/", true);
       files.sort((a, b) => a.name.localeCompare(b.name, "th", { numeric: true }));
-      return sendJson(res, { folder: PHOTOS_DIR, files });
+      return sendJson(res, { folder: PHOTOS_DIR, files, uploads: files.filter(f => f.fromUpload).length });
     }
     if (p.startsWith("/media/")) {
       const name = path.basename(decodeURIComponent(p.slice("/media/".length)));
       return serveFile(req, res, path.join(PHOTOS_DIR, name));
+    }
+    if (p.startsWith("/uploads/")) {
+      const name = path.basename(decodeURIComponent(p.slice("/uploads/".length)));
+      return serveFile(req, res, path.join(UPLOADS_DIR, name));
+    }
+
+    // ---- Mobile upload (QR code) ----
+    if ((p === "/upload" || p === "/upload.html") && req.method === "GET") {
+      return serveFile(req, res, path.join(ROOT, "upload.html"));
+    }
+    if (p === "/api/upload" && req.method === "POST") {
+      const boundary = (req.headers["content-type"] || "").match(/boundary=(?:"([^"]+)"|([^;]+))/);
+      if (!boundary) { res.writeHead(400); return res.end(JSON.stringify({ ok: false, error: "bad content-type" })); }
+      const bnd = Buffer.from("--" + (boundary[1] || boundary[2]));
+      const chunks = []; let total = 0;
+      req.on("data", c => { chunks.push(c); total += c.length; if (total > 60 * 1024 * 1024) req.destroy(); });
+      req.on("end", () => {
+        try {
+          const buf = Buffer.concat(chunks);
+          let idx = 0, filePart = null, uploader = "";
+          while (true) {
+            const start = buf.indexOf(bnd, idx);
+            if (start < 0) break;
+            let cursor = start + bnd.length;
+            if (buf[cursor] === 45 && buf[cursor + 1] === 45) break; // end marker
+            if (buf[cursor] === 13 && buf[cursor + 1] === 10) cursor += 2;
+            const headerEnd = buf.indexOf("\r\n\r\n", cursor);
+            if (headerEnd < 0) break;
+            const header = buf.slice(cursor, headerEnd).toString("utf8");
+            const dataStart = headerEnd + 4;
+            const next = buf.indexOf(bnd, dataStart);
+            let dataEnd = next - 2; // strip CRLF before boundary
+            if (dataEnd < dataStart) dataEnd = dataStart;
+            const nameM = /name="([^"]+)"/.exec(header);
+            const fileM = /filename="([^"]*)"/.exec(header);
+            const field = nameM ? nameM[1] : "";
+            if (field === "file" && fileM && fileM[1]) {
+              filePart = { filename: fileM[1], data: buf.slice(dataStart, dataEnd) };
+            } else if (field === "uploader") {
+              uploader = buf.slice(dataStart, dataEnd).toString("utf8").trim().slice(0, 40);
+            }
+            idx = dataStart;
+          }
+          if (!filePart || !filePart.data.length) throw new Error("ไม่พบไฟล์ที่อัปโหลด");
+          const ext = path.extname(filePart.filename).toLowerCase();
+          const type = MEDIA_EXT[ext];
+          if (!type) throw new Error("รองรับเฉพาะไฟล์ภาพและวิดีโอ");
+          const safeBase = path.basename(filePart.filename, ext).replace(/[^\wก-๙-]+/g, "_").slice(0, 60) || "photo";
+          const stamp = new Date();
+          const pad = n => String(n).padStart(2, "0");
+          const ts = `${stamp.getFullYear()}${pad(stamp.getMonth() + 1)}${pad(stamp.getDate())}-${pad(stamp.getHours())}${pad(stamp.getMinutes())}${pad(stamp.getSeconds())}`;
+          let stored = `${ts}_${safeBase}${ext}`;
+          let n = 1;
+          while (fs.existsSync(path.join(UPLOADS_DIR, stored))) stored = `${ts}_${safeBase}-${++n}${ext}`;
+          fs.writeFileSync(path.join(UPLOADS_DIR, stored), filePart.data);
+          const displayName = uploader ? `${uploader} • ${filePart.filename}` : filePart.filename;
+          return sendJson(res, { ok: true, name: displayName, file: stored, url: "/uploads/" + encodeURIComponent(stored), type, size: filePart.data.length });
+        } catch (e) {
+          res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
+          return res.end(JSON.stringify({ ok: false, error: e.message }));
+        }
+      });
+      return;
     }
 
     // ---- Remote control relay ----
