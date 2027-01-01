@@ -43,7 +43,7 @@
   #backdrop.on{opacity:1}
   #mediaBox{position:absolute;inset:0;display:grid;place-items:center}
   #mediaBox{position:absolute;inset:0;display:grid;place-items:center;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr);overflow:hidden}
-  #mediaBox img,#mediaBox video{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain;min-width:0;min-height:0}
+  #mediaBox img,#mediaBox video{width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;min-width:0;min-height:0;justify-self:stretch;align-self:stretch}
   #mediaBox.autoContain:not(.gridMode) img,#mediaBox.autoContain:not(.gridMode) video{object-fit:contain !important}
   #mediaBox .cell.autoContainCell img,#mediaBox .cell.autoContainCell video{object-fit:contain !important}
   #mediaBox.fit-cover img,#mediaBox.fit-cover video{object-fit:cover}
@@ -69,7 +69,7 @@
   #mediaBox.grid2x1{grid-template-columns:1fr 1fr;grid-template-rows:1fr}
   #mediaBox.grid1x3{grid-template-columns:1fr;grid-template-rows:1fr 1fr 1fr}
   #mediaBox .cell{overflow:hidden;background:#0b0d12;border-radius:10px;display:grid;place-items:center;min-height:0;min-width:0}
-  #mediaBox .cell img,#mediaBox .cell video{width:100%;height:100%;object-fit:cover}
+  #mediaBox .cell img,#mediaBox .cell video{width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;min-width:0;min-height:0;justify-self:stretch;align-self:stretch}
   #mediaBox.fit-contain .cell img,#mediaBox.fit-contain .cell video{object-fit:contain}
   #mediaBox .cell.main{outline:3px solid var(--accent);outline-offset:-3px}
   #mediaBox .cellName{position:absolute;left:8px;bottom:8px;right:8px;font-size:11px;color:#fff;background:rgba(0,0,0,.55);padding:4px 8px;border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
