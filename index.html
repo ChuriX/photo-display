@@ -42,7 +42,10 @@
   #backdrop{position:absolute;inset:-40px;background-size:cover;background-position:center;filter:blur(50px) brightness(.45);opacity:0;transition:opacity .4s}
   #backdrop.on{opacity:1}
   #mediaBox{position:absolute;inset:0;display:grid;place-items:center}
-  #mediaBox img,#mediaBox video{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}
+  #mediaBox{position:absolute;inset:0;display:grid;place-items:center;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr);overflow:hidden}
+  #mediaBox img,#mediaBox video{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain;min-width:0;min-height:0}
+  #mediaBox.autoContain:not(.gridMode) img,#mediaBox.autoContain:not(.gridMode) video{object-fit:contain !important}
+  #mediaBox .cell.autoContainCell img,#mediaBox .cell.autoContainCell video{object-fit:contain !important}
   #mediaBox.fit-cover img,#mediaBox.fit-cover video{object-fit:cover}
   #mediaBox.fit-original img,#mediaBox.fit-original video{width:auto;height:auto;max-width:none}
   /* โหมดโชว์ขึ้นจอ/ทีวี: ภาพเดี่ยวเต็มจอเสมอ (ไม่มีแถบดำ) เว้นแต่ผู้ใช้ตั้ง "ขนาดจริง" เอง */
@@ -798,10 +801,13 @@ function showItem(idx, dir=1){
       if(g.type.startsWith("video")){
         cel = document.createElement("video");
         cel.src = g.url; cel.muted = true; cel.playsInline = true; cel.loop = true;
+        cel.addEventListener("loadedmetadata",()=>{ if(cel.videoWidth && cel.videoHeight && cel.videoHeight > cel.videoWidth) cell.classList.add("autoContainCell"); });
         if(playing) cel.play().catch(()=>{});
       }else{
         cel = document.createElement("img");
         cel.src = g.url; cel.alt = g.name; cel.draggable = false;
+        const markCell=()=>{ if(cel.naturalWidth && cel.naturalHeight && cel.naturalHeight > cel.naturalWidth) cell.classList.add("autoContainCell"); };
+        if(cel.complete && cel.naturalWidth) markCell(); else cel.addEventListener("load",markCell);
       }
       const tr = els.transition.value;
       if(tr === "fade") cel.classList.add("anim-fade");
@@ -830,10 +836,7 @@ function showItem(idx, dir=1){
     el=document.createElement("video");
     el.src=it.url; el.muted=true; el.playsInline=true;
     el.addEventListener("loadedmetadata",()=>{
-      if(el.videoWidth && el.videoHeight){
-        const sr = innerWidth / Math.max(1, innerHeight);
-        if(el.videoHeight / el.videoWidth > sr) els.mediaBox.classList.add("autoContain");
-      }
+      if(el.videoWidth && el.videoHeight && el.videoHeight > el.videoWidth) els.mediaBox.classList.add("autoContain");
     });
     el.addEventListener("ended",()=>{ if(playing) showItem(nextIndex(1),1); });
     if(playing) el.play().catch(()=>{});
@@ -842,9 +845,7 @@ function showItem(idx, dir=1){
     el=document.createElement("img");
     el.src=it.url; el.alt=it.name; el.draggable=false;
     const markPortrait=()=>{ if(el.naturalWidth && el.naturalHeight && el.naturalHeight > el.naturalWidth) els.mediaBox.classList.add("autoContain"); };
-    const markPortraitSR=()=>{ if(el.naturalWidth && el.naturalHeight){ const sr = innerWidth / Math.max(1, innerHeight); if(el.naturalHeight / el.naturalWidth > sr) els.mediaBox.classList.add("autoContain"); } };
     if(el.complete && el.naturalWidth) markPortrait(); else el.addEventListener("load",markPortrait);
-    if(el.complete && el.naturalWidth) markPortraitSR(); else el.addEventListener("load",markPortraitSR);
     els.mediaBox.appendChild(el);
   }
   // transition animation
