@@ -26,6 +26,13 @@
   button .ic{display:block;font-size:26px;margin-bottom:6px}
   button.wide{background:linear-gradient(90deg,#0ea5e9,#6366f1);font-weight:700;border:none}
   button.danger{background:transparent;color:#f87171}
+  button.clearAll{background:rgba(248,113,113,.12);color:#f87171;border-color:rgba(248,113,113,.45);font-weight:700}
+  #confirmBox{display:none;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.5);border-radius:16px;padding:16px;margin-bottom:12px;text-align:center}
+  #confirmBox.on{display:block}
+  #confirmBox p{font-size:14px;line-height:1.7;margin-bottom:12px}
+  #confirmBox .row{display:flex;gap:10px}
+  #confirmBox button{flex:1;padding:14px 8px}
+  #confirmBox button.yes{background:#dc2626;color:#fff;border:none;font-weight:700}
   .note{font-size:12px;color:#98a2b8;line-height:1.8;text-align:center;margin-top:8px}
   #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;background:#1d2740;border:1px solid #5b8cff;color:#fff;padding:10px 20px;border-radius:999px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:50}
   #toast.show{opacity:1}
@@ -58,6 +65,17 @@
     <button id="btnPresent"><span class="ic">⛶</span>โหมดโชว์ขึ้นจอ</button>
     <button id="btnExit" class="danger"><span class="ic">✕</span>ออกจากโหมดโชว์</button>
   </div>
+  <div class="grid2">
+    <button id="btnClear" class="clearAll"><span class="ic">🗑</span>เคลียร์รูปทั้งหมด</button>
+    <button id="btnShuffle"><span class="ic">🔀</span>สุ่มลำดับภาพ</button>
+  </div>
+  <div id="confirmBox">
+    <p>⚠️ เคลียร์รูปทั้งหมดออกจากหน้าจอโชว์ใช่ไหมครับ?<br><span style="color:#98a2b8;font-size:12px">รูปใน Cloudinary และโฟลเดอร์ photos จะไม่ถูกลบ — ล้างเฉพาะรายการบนหน้าจอนี้</span></p>
+    <div class="row">
+      <button id="btnConfirmClear" class="yes">ใช่, เคลียร์ทั้งหมด</button>
+      <button id="btnCancelClear">ยกเลิก</button>
+    </div>
+  </div>
 
   <div class="note">ปุ่มต่าง ๆ จะส่งคำสั่งไปที่หน้าจอโชว์ทันที<br>หากสถานะไม่ขึ้น ให้ตรวจว่าเปิดหน้าเว็บโชว์ภาพไว้และอยู่ Wi-Fi เดียวกัน</div>
 </div>
@@ -83,6 +101,14 @@ $("btnFirst").onclick = () => send("first", "ภาพแรก");
 $("btnLast").onclick = () => send("last", "ภาพสุดท้าย");
 $("btnPresent").onclick = () => send("present", "โหมดโชว์ขึ้นจอ");
 $("btnExit").onclick = () => send("exit", "ออกจากโหมดโชว์");
+$("btnShuffle").onclick = () => send("shuffle", "สุ่มลำดับภาพ");
+$("btnClear").onclick = () => $("confirmBox").classList.add("on");
+$("btnCancelClear").onclick = () => $("confirmBox").classList.remove("on");
+$("btnConfirmClear").onclick = async () => {
+  $("confirmBox").classList.remove("on");
+  await send("clear", "เคลียร์รูปทั้งหมด");
+  toast("ส่งคำสั่งเคลียร์รูปทั้งหมดแล้ว — หน้าจอจะว่างเปล่า");
+};
 $("btnToggle").onclick = async () => {
   // ใช้สถานะล่าสุดตัดสิน play/pause ให้ตรงกับหน้าจอ
   let action = "toggle";

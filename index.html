@@ -44,6 +44,18 @@
   #mediaBox img,#mediaBox video{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}
   #mediaBox.fit-cover img,#mediaBox.fit-cover video{object-fit:cover}
   #mediaBox.fit-original img,#mediaBox.fit-original video{width:auto;height:auto;max-width:none}
+  /* โหมดตาราง: หลายภาพพร้อมกัน รองรับทุกสัดส่วน */
+  #mediaBox.gridMode{display:grid;gap:8px;padding:8px;background:#000}
+  #mediaBox.grid2x2{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+  #mediaBox.grid3x2{grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr}
+  #mediaBox.grid2x1{grid-template-columns:1fr 1fr;grid-template-rows:1fr}
+  #mediaBox.grid1x3{grid-template-columns:1fr;grid-template-rows:1fr 1fr 1fr}
+  #mediaBox .cell{overflow:hidden;background:#0b0d12;border-radius:10px;display:grid;place-items:center;min-height:0;min-width:0}
+  #mediaBox .cell img,#mediaBox .cell video{width:100%;height:100%;object-fit:cover}
+  #mediaBox.fit-contain .cell img,#mediaBox.fit-contain .cell video{object-fit:contain}
+  #mediaBox .cell.main{outline:3px solid var(--accent);outline-offset:-3px}
+  #mediaBox .cellName{position:absolute;left:8px;bottom:8px;right:8px;font-size:11px;color:#fff;background:rgba(0,0,0,.55);padding:4px 8px;border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+  #mediaBox .cell{position:relative}
   @keyframes fadeIn{from{opacity:0}to{opacity:1}}
   @keyframes slideIn{from{opacity:0;transform:translateX(60px)}to{opacity:1;transform:none}}
   @keyframes zoomIn{from{opacity:0;transform:scale(1.12)}to{opacity:1;transform:scale(1)}}
@@ -244,6 +256,17 @@
             <option value="original">ขนาดจริงตามไฟล์</option>
           </select>
         </div>
+        <div class="row">
+          <span style="font-size:13px;color:var(--muted);width:86px">รูปแบบโชว์</span>
+          <select id="selLayout">
+            <option value="single">ภาพเดี่ยวเต็มจอ</option>
+            <option value="grid2x1">ตาราง 2 ภาพ (ซ้าย–ขวา)</option>
+            <option value="grid2x2">ตาราง 4 ภาพ (2×2)</option>
+            <option value="grid3x2">ตาราง 6 ภาพ (3×2)</option>
+            <option value="grid1x3">แนวตั้ง 3 ภาพ (บน–ล่าง)</option>
+          </select>
+        </div>
+        <div style="font-size:11px;color:var(--muted);line-height:1.7;margin:-4px 0 10px">รองรับภาพตั้ง นอน จัตุรัส และพาโนรามา — โหมดเต็มจอจะตัดขอบ, พอดีจอจะไม่ตัดภาพ, พื้นหลังเบลอจะเติมส่วนว่างให้สวย</div>
         <div class="checks">
           <label><input type="checkbox" id="chkKenburns"> ซูมช้า ๆ (Ken Burns)</label>
           <label><input type="checkbox" id="chkShuffle"> สุ่มลำดับภาพ</label>
@@ -371,7 +394,7 @@ const els = {
   pc:$("presentControls"), pcPlay:$("pcPlay"),
   statCount:$("statCount"), statTime:$("statTime"),
   interval:$("rngInterval"), valInterval:$("valInterval"),
-  transition:$("selTransition"), fit:$("selFit"),
+  transition:$("selTransition"), fit:$("selFit"), layout:$("selLayout"),
   kenburns:$("chkKenburns"), shuffle:$("chkShuffle"),
   clockChk:$("chkClock"), captionChk:$("chkCaption"),
   blurChk:$("chkBlur"), autoplayChk:$("chkAutoplay"), presentQrChk:$("chkPresentQr"),
@@ -390,6 +413,7 @@ function loadSettings(){
   els.interval.value = settings.interval ?? 5;
   els.transition.value = settings.transition ?? "fade";
   els.fit.value = settings.fit ?? "contain";
+  if(els.layout) els.layout.value = settings.layout ?? "single";
   els.kenburns.checked = !!settings.kenburns;
   els.shuffle.checked = !!settings.shuffle;
   els.clockChk.checked = settings.clock !== false;
@@ -413,6 +437,7 @@ function saveSettings(){
   settings.interval = +els.interval.value;
   settings.transition = els.transition.value;
   settings.fit = els.fit.value;
+  settings.layout = els.layout ? els.layout.value : "single";
   settings.kenburns = els.kenburns.checked;
   settings.shuffle = els.shuffle.checked;
   settings.clock = els.clockChk.checked;
@@ -662,6 +687,14 @@ function nextIndex(dir=1){
   }
   return (currentIndex + dir + items.length) % items.length;
 }
+function nextIndexFrom(start, steps){
+  if(els.shuffle.checked){
+    const pos = shuffleQueue.indexOf(start);
+    const np = ((pos + steps) % shuffleQueue.length + shuffleQueue.length) % shuffleQueue.length;
+    return shuffleQueue[np];
+  }
+  return ((start + steps) % items.length + items.length) % items.length;
+}
 function showItem(idx, dir=1){
   if(!items.length){ currentIndex=-1; els.mediaBox.innerHTML=""; els.empty.style.display="grid"; els.counter.style.display="none"; els.caption.style.display="none"; return; }
   currentIndex = ((idx%items.length)+items.length)%items.length;
@@ -669,6 +702,49 @@ function showItem(idx, dir=1){
   elapsed = 0;
   els.empty.style.display="none";
   els.mediaBox.innerHTML="";
+  const layout = els.layout ? els.layout.value : "single";
+  const gridCount = layout === "grid2x1" ? 2 : layout === "grid2x2" ? 4 : layout === "grid3x2" ? 6 : layout === "grid1x3" ? 3 : 1;
+  if(gridCount > 1 && items.length > 1){
+    els.mediaBox.className = "fit-" + els.fit.value + " gridMode " + layout;
+    const order = [];
+    for(let k = 0; k < gridCount; k++){
+      const gi = els.shuffle.checked ? nextIndexFrom(currentIndex, k) : ((currentIndex + k) % items.length + items.length) % items.length;
+      order.push(items[gi]);
+    }
+    order.forEach((g, gi) => {
+      const cell = document.createElement("div");
+      cell.className = "cell" + (gi === 0 ? " main" : "");
+      let cel;
+      if(g.type.startsWith("video")){
+        cel = document.createElement("video");
+        cel.src = g.url; cel.muted = true; cel.playsInline = true; cel.loop = true;
+        if(playing) cel.play().catch(()=>{});
+      }else{
+        cel = document.createElement("img");
+        cel.src = g.url; cel.alt = g.name; cel.draggable = false;
+      }
+      const tr = els.transition.value;
+      if(tr === "fade") cel.classList.add("anim-fade");
+      else if(tr === "slide") cel.classList.add("anim-slide");
+      else if(tr === "zoom") cel.classList.add("anim-zoom");
+      cell.appendChild(cel);
+      if(els.captionChk.checked){
+        const nm = document.createElement("div"); nm.className = "cellName"; nm.textContent = g.name; cell.appendChild(nm);
+      }
+      els.mediaBox.appendChild(cell);
+    });
+    if(it.type.startsWith("image")) els.backdrop.style.backgroundImage = `url(${it.url})`;
+    els.caption.textContent = it.name;
+    els.caption.style.display = els.captionChk.checked ? "block" : "none";
+    els.clock.style.display = els.clockChk.checked ? "block" : "none";
+    els.counter.style.display = "block";
+    els.counter.textContent = `ภาพที่ ${currentIndex+1} / ${items.length} • โชว์ ${gridCount} ภาพ`;
+    els.progress.style.width = "0%";
+    renderPlaylistActive();
+    applyOverlay();
+    return;
+  }
+  els.mediaBox.className = "fit-" + els.fit.value;
   let el;
   if(it.type.startsWith("video")){
     el=document.createElement("video");
@@ -709,8 +785,7 @@ function showItem(idx, dir=1){
 function setPlaying(p){
   playing=p;
   els.pcPlay.textContent = playing? "⏸":"▶";
-  const v=els.mediaBox.querySelector("video");
-  if(v){ if(playing) v.play().catch(()=>{}); else v.pause(); }
+  els.mediaBox.querySelectorAll("video").forEach(v => { if(playing) v.play().catch(()=>{}); else v.pause(); });
   lastTick=null;
 }
 function tick(ts){
@@ -964,11 +1039,41 @@ async function pollCommands(){
       case "pause": setPlaying(false); break;
       case "present": enterPresent(); break;
       case "exit": exitPresent(); break;
+      case "shuffle": {
+        if(items.length > 1){
+          const cur = current();
+          for(let i = items.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [items[i], items[j]] = [items[j], items[i]]; }
+          currentIndex = cur ? items.indexOf(cur) : 0;
+          buildShuffleQueue(); renderPlaylist(); renderPlaylistActive(); persistOrder();
+        }
+        break;
+      }
+      case "clear": clearAllItems(); break;
     }
     reportState();
   }catch(e){}
 }
 setInterval(pollCommands, 700);
+
+/* เคลียร์รายการทั้งหมดจากรีโมท — ลบเฉพาะรายการบนหน้าจอนี้ (ไม่ลบไฟล์ใน Cloudinary/โฟลเดอร์) */
+async function clearAllItems(){
+  if(!items.length) return;
+  for(const it of items){
+    if(it.url && it.url.startsWith("blob:")) { try{ URL.revokeObjectURL(it.url); }catch(e){} }
+    if(!it.demo && !it.fromFolder && !it.fromCloud){ try{ await dbDelete(it.id); }catch(e){} }
+  }
+  items = [];
+  currentIndex = -1;
+  shuffleQueue = [];
+  els.mediaBox.innerHTML = "";
+  els.progress.style.width = "0%";
+  els.counter.style.display = "none";
+  els.caption.style.display = "none";
+  els.empty.style.display = "grid";
+  setPlaying(false);
+  buildShuffleQueue(); renderPlaylist(); updateStats(); applySettings(false); applyOverlay();
+  if(typeof updatePresentQr === "function") updatePresentQr();
+}
 
 /* ================= Boot ================= */
 /* ================= QR upload ================= */
@@ -1090,3 +1195,4 @@ setInterval(pollUploaded, 4000);
 </script>
 </body>
 </html>
+if(els.layout) els.layout.addEventListener("change",()=>{ saveSettings(); if(items.length) showItem(Math.max(0,currentIndex)); });
