@@ -46,8 +46,13 @@
   #mediaBox.fit-cover img,#mediaBox.fit-cover video{object-fit:cover}
   #mediaBox.fit-original img,#mediaBox.fit-original video{width:auto;height:auto;max-width:none}
   /* โหมดโชว์ขึ้นจอ/ทีวี: ภาพเดี่ยวเต็มจอเสมอ (ไม่มีแถบดำ) เว้นแต่ผู้ใช้ตั้ง "ขนาดจริง" เอง */
+  /* โหมดโชว์: รูปแนวนอน/จัตุรัสเต็มจอแบบตัดขอบน้อย (cover) ส่วนรูปแนวตั้งใช้ contain ไม่ซูมตัดหัว-ท้าย (คลาส autoContain ใส่โดย JS จากขนาดจริงของไฟล์) */
   body.presenting #mediaBox:not(.gridMode) img,body.presenting #mediaBox:not(.gridMode) video,
   body.tvMode #mediaBox:not(.gridMode) img,body.tvMode #mediaBox:not(.gridMode) video{object-fit:cover;width:100%;height:100%}
+  body.presenting #mediaBox.autoContain img,body.presenting #mediaBox.autoContain video,
+  body.tvMode #mediaBox.autoContain img,body.tvMode #mediaBox.autoContain video{object-fit:contain}
+  body.presenting #mediaBox.fit-contain:not(.gridMode) img,body.presenting #mediaBox.fit-contain:not(.gridMode) video,
+  body.tvMode #mediaBox.fit-contain:not(.gridMode) img,body.tvMode #mediaBox.fit-contain:not(.gridMode) video{object-fit:contain}
   body.presenting #mediaBox.fit-original:not(.gridMode) img,body.presenting #mediaBox.fit-original:not(.gridMode) video,
   body.tvMode #mediaBox.fit-original:not(.gridMode) img,body.tvMode #mediaBox.fit-original:not(.gridMode) video{width:auto;height:auto;max-width:none;object-fit:contain}
   /* ซ่อนนาฬิกา/ตัวนับ/ชื่อไฟล์อัตโนมัติระหว่างโชว์ โผล่เฉพาะตอนขยับเมาส์/กดปุ่ม */
@@ -824,12 +829,17 @@ function showItem(idx, dir=1){
   if(it.type.startsWith("video")){
     el=document.createElement("video");
     el.src=it.url; el.muted=true; el.playsInline=true;
+    el.addEventListener("loadedmetadata",()=>{
+      if(el.videoWidth && el.videoHeight && el.videoHeight > el.videoWidth) els.mediaBox.classList.add("autoContain");
+    });
     el.addEventListener("ended",()=>{ if(playing) showItem(nextIndex(1),1); });
     if(playing) el.play().catch(()=>{});
     els.mediaBox.appendChild(el);
   }else{
     el=document.createElement("img");
     el.src=it.url; el.alt=it.name; el.draggable=false;
+    const markPortrait=()=>{ if(el.naturalWidth && el.naturalHeight && el.naturalHeight > el.naturalWidth) els.mediaBox.classList.add("autoContain"); };
+    if(el.complete && el.naturalWidth) markPortrait(); else el.addEventListener("load",markPortrait);
     els.mediaBox.appendChild(el);
   }
   // transition animation
