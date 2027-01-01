@@ -416,6 +416,7 @@
           <h3 style="margin:0">🗂️ รายการภาพ</h3>
           <div style="display:flex;gap:7px">
             <button class="ghost" id="btnShuffleNow" title="สุ่มลำดับปัจจุบันเลย">🔀 สุ่ม</button>
+            <button class="ghost" id="btnRestore" title="กู้คืนรูปที่ลบ/ซ่อนไว้ ให้กลับมาขึ้นจออีกครั้ง">↩ กู้คืน</button>
             <button class="ghost" id="btnClear" title="ลบภาพทั้งหมด">🗑 ล้างทั้งหมด</button>
           </div>
         </div>
@@ -686,6 +687,7 @@ async function loadFromFolder(silent=false){
     let added=0;
     for(const f of files){
       if(items.some(it=>it.fromFolder && it.name===f.name)) continue;
+      if(loadHiddenSet(HIDDEN_FOLDER_KEY).has(f.name)) continue;
       items.push({id:"folder-"+f.name,name:f.name,size:f.size,type:f.type,blob:null,url:f.url,folder:true,fromFolder:true,demo:false});
       added++;
     }
@@ -922,6 +924,8 @@ function renderPlaylist(){
     card.querySelector(".delBtn").addEventListener("click",async()=>{
       const wasCurrent = i===currentIndex;
       if(!it.fromFolder && !it.fromCloud && it.url && it.url.startsWith("blob:")) URL.revokeObjectURL(it.url);
+      if(it.fromCloud) hideCloudItem(it.url);
+      else if(it.fromFolder) hideFolderItem(it.name);
       items.splice(i,1);
       if(!it.demo && !it.fromFolder && !it.fromCloud){ try{ await dbDelete(it.id); }catch(e){} }
       if(!items.length){ currentIndex=-1; showItem(0); setPlaying(false); }
@@ -1068,8 +1072,9 @@ $("btnClear").addEventListener("click",async()=>{
   const folderItems=items.filter(it=>it.fromFolder);
   const mine=items.filter(it=>!it.fromFolder);
   if(!mine.length){ alert(folderItems.length? "ภาพจากโฟลเดอร์ photos ลบจากปุ่มนี้ไม่ได้ครับ — ลบไฟล์จริงในโฟลเดอร์ photos แทน แล้วกดโหลดจากโฟลเดอร์อีกครั้ง" : "ยังไม่มีรายการให้ล้าง"); return; }
-  if(!confirm("ลบภาพที่อัปโหลดทั้งหมด ("+mine.length+" รายการ) ใช่ไหม?"+(folderItems.length? `\nภาพจากโฟลเดอร์ photos อีก ${folderItems.length} รายการจะไม่ถูกลบ`:"")+" ภาพที่อัปโหลดจะถูกลบออกจากเครื่องนี้ด้วย")) return;
+  if(!confirm("ลบภาพที่อัปโหลดทั้งหมด ("+mine.length+" รายการ) ใช่ไหม?"+(folderItems.length? `\nภาพจากโฟลเดอร์ photos อีก ${folderItems.length} รายการจะไม่ถูกลบ`:"")+" ภาพที่อัปโหลดจะถูกลบออกจากเครื่องนี้ด้วย รูปจากมือถือ (Cloudinary) จะถูกซ่อนจากจอนี้และไม่กลับมาอีก")) return;
   mine.forEach(it=>URL.revokeObjectURL(it.url));
+  mine.forEach(it=>{ if(it.fromCloud) hideCloudItem(it.url); });
   items=folderItems; currentIndex=-1;
   try{ await dbClear(); }catch(e){}
   if(items.length){ showItem(0); }
@@ -1083,6 +1088,7 @@ $("btnShuffleNow").addEventListener("click",()=>{
   currentIndex = cur? items.indexOf(cur):0;
   buildShuffleQueue(); renderPlaylist(); persistOrder();
 });
+$("btnRestore").addEventListener("click", restoreHiddenItems);
 [els.interval,els.transition,els.fit].forEach(el=>el.addEventListener("input",()=>{ saveSettings(); applySettings(); if(el===els.transition||el===els.fit) showItem(Math.max(0,currentIndex)); }));
 [els.kenburns,els.clockChk,els.captionChk,els.blurChk,els.autoplayChk].forEach(el=>el.addEventListener("change",()=>{ saveSettings(); applySettings(false); if(items.length) showItem(currentIndex); }));
 els.shuffle.addEventListener("change",()=>{ saveSettings(); buildShuffleQueue(); });
@@ -1203,6 +1209,8 @@ async function clearAllItems(){
   if(!items.length) return;
   for(const it of items){
     if(it.url && it.url.startsWith("blob:")) { try{ URL.revokeObjectURL(it.url); }catch(e){} }
+    if(it.fromCloud) hideCloudItem(it.url);
+    else if(it.fromFolder) hideFolderItem(it.name);
     if(!it.demo && !it.fromFolder && !it.fromCloud){ try{ await dbDelete(it.id); }catch(e){} }
   }
   items = [];
@@ -1267,14 +1275,30 @@ async function fetchCloudList(){
   out.sort((a, b) => String(a.created).localeCompare(String(b.created)));
   return out;
 }
+/* รูปที่ลบ/ซ่อนจากจอ — จดจำไว้ไม่ให้ดึงกลับมาจาก Cloudinary/โฟลเดอร์อีก (ไฟล์จริงยังอยู่บนคลาวด์/ในโฟลเดอร์) */
+const HIDDEN_KEY = "pd-hidden-cloud";
+const HIDDEN_FOLDER_KEY = "pd-hidden-folder";
+function loadHiddenSet(key){ try{ return new Set(JSON.parse(localStorage.getItem(key)||"[]")); }catch(e){ return new Set(); } }
+function saveHiddenSet(key,set){ try{ localStorage.setItem(key, JSON.stringify([...set])); }catch(e){} }
+function hideCloudItem(url){ const s=loadHiddenSet(HIDDEN_KEY); s.add(url); saveHiddenSet(HIDDEN_KEY,s); }
+function hideFolderItem(name){ const s=loadHiddenSet(HIDDEN_FOLDER_KEY); s.add(name); saveHiddenSet(HIDDEN_FOLDER_KEY,s); }
+function restoreHiddenItems(){
+  const cs=loadHiddenSet(HIDDEN_KEY), fs=loadHiddenSet(HIDDEN_FOLDER_KEY);
+  if(!cs.size && !fs.size){ alert("ไม่มีรูปที่ซ่อนไว้ให้กู้คืนครับ"); return; }
+  if(!confirm("กู้คืนรูปที่ลบ/ซ่อนไว้ทั้งหมด "+(cs.size+fs.size)+" รายการ ให้กลับมาขึ้นจออีกครั้ง ใช่ไหม?")) return;
+  saveHiddenSet(HIDDEN_KEY,new Set()); saveHiddenSet(HIDDEN_FOLDER_KEY,new Set());
+  pollCloudPhotos(); pollUploaded(); loadFromFolder(true);
+}
 async function pollCloudPhotos(){
   if (window.__cloudPollBusy || standbyActive) return;
   window.__cloudPollBusy = true;
   try {
     const files = await fetchCloudList();
     let added = 0;
+    const hiddenCloud = loadHiddenSet(HIDDEN_KEY);
     for (const f of files) {
       if (items.some(it => it.fromCloud && it.url === f.url)) continue;
+      if (hiddenCloud.has(f.url)) continue;
       items.push({ id: "cld-" + f.url, name: f.name, size: f.size, type: f.type, blob: null, url: f.url, fromCloud: true, demo: false });
       added++;
     }
@@ -1297,8 +1321,10 @@ async function pollUploaded(){
     const data = await r.json();
     const ups = (data.files || []).filter(f => f.fromUpload);
     let added = 0;
+    const hiddenFolderUp = loadHiddenSet(HIDDEN_FOLDER_KEY);
     for(const f of ups){
       if(items.some(it => it.fromFolder && it.url === f.url)) continue;
+      if(hiddenFolderUp.has(f.name)) continue;
       items.push({ id:"up-"+f.name, name:f.name, size:f.size, type:f.type, blob:null, url:f.url, folder:true, fromFolder:true, fromUpload:true, demo:false });
       added++;
     }
