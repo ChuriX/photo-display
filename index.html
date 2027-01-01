@@ -1268,8 +1268,8 @@ async function fetchCloudList(){
   return out;
 }
 async function pollCloudPhotos(){
-  if (uploadPollBusy || standbyActive) return;
-  uploadPollBusy = true;
+  if (window.__cloudPollBusy || standbyActive) return;
+  window.__cloudPollBusy = true;
   try {
     const files = await fetchCloudList();
     let added = 0;
@@ -1285,7 +1285,7 @@ async function pollCloudPhotos(){
       else if (playing) showItem(items.length - 1);
     }
   } catch (e) {}
-  uploadPollBusy = false;
+  window.__cloudPollBusy = false;
 }
 setInterval(pollCloudPhotos, 5000);
 async function pollUploaded(){
@@ -1327,6 +1327,7 @@ setInterval(pollUploaded, 4000);
   applyOverlay();
   // โหลดภาพจากโฟลเดอร์ photos อัตโนมัติ (เฉพาะตอนเปิดผ่านเซิร์ฟเวอร์)
   loadFromFolder(true);
+  pollCloudPhotos();
   // แสดงที่อยู่รีโมทบนเครื่องนี้ ถ้าเปิดผ่าน IP ในวง LAN
   try{
     const host=location.hostname;
