@@ -44,6 +44,15 @@
   #mediaBox img,#mediaBox video{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}
   #mediaBox.fit-cover img,#mediaBox.fit-cover video{object-fit:cover}
   #mediaBox.fit-original img,#mediaBox.fit-original video{width:auto;height:auto;max-width:none}
+  /* โหมดโชว์ขึ้นจอ/ทีวี: ภาพเดี่ยวเต็มจอเสมอ (ไม่มีแถบดำ) เว้นแต่ผู้ใช้ตั้ง "ขนาดจริง" เอง */
+  body.presenting #mediaBox:not(.gridMode) img,body.presenting #mediaBox:not(.gridMode) video,
+  body.tvMode #mediaBox:not(.gridMode) img,body.tvMode #mediaBox:not(.gridMode) video{object-fit:cover;width:100%;height:100%}
+  body.presenting #mediaBox.fit-original:not(.gridMode) img,body.presenting #mediaBox.fit-original:not(.gridMode) video,
+  body.tvMode #mediaBox.fit-original:not(.gridMode) img,body.tvMode #mediaBox.fit-original:not(.gridMode) video{width:auto;height:auto;max-width:none;object-fit:contain}
+  /* ซ่อนนาฬิกา/ตัวนับ/ชื่อไฟล์อัตโนมัติระหว่างโชว์ โผล่เฉพาะตอนขยับเมาส์/กดปุ่ม */
+  body.presenting:not(.showCursor) #clock,body.presenting:not(.showCursor) #counter,body.presenting:not(.showCursor) #caption,
+  body.tvMode:not(.showCursor) #clock,body.tvMode:not(.showCursor) #counter,body.tvMode:not(.showCursor) #caption{opacity:0}
+  #clock,#counter,#caption{transition:opacity .35s}
   /* โหมดตาราง: หลายภาพพร้อมกัน รองรับทุกสัดส่วน */
   #mediaBox.gridMode{display:grid;gap:8px;padding:8px;background:#000}
   #mediaBox.grid2x2{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
@@ -160,6 +169,35 @@
   body.presenting #caption{bottom:20px}
   body.presenting #presentControls{bottom:26px}
 
+  /* ---------- Smart TV mode: ตัวหนังสือใหญ่ อ่านไกล ๆ, ใช้รีโมททีวีได้ ---------- */
+  body.tvMode #sidebar,body.tvMode header{display:none}
+  body.tvMode{cursor:none;background:#000}
+  body.tvMode.showCursor{cursor:auto}
+  body.tvMode #clock{font-size:34px;top:34px;right:40px}
+  body.tvMode #counter{font-size:24px;top:34px;left:40px;padding:12px 20px}
+  body.tvMode #caption{font-size:28px;bottom:36px;left:40px;padding:14px 24px;max-width:60%}
+  body.tvMode #progressTrack{height:8px}
+  body.tvMode #presentControls{bottom:36px;padding:14px 22px;gap:14px}
+  body.tvMode #presentControls .icon{width:64px;height:64px;font-size:26px}
+  body.tvMode #presentControls .ghost{font-size:18px;padding:16px 24px}
+  body.tvMode #presentQr{right:32px;bottom:32px;width:196px;padding:14px 16px 12px}
+  body.tvMode #presentQr .qrImg img,body.tvMode #presentQr .qrImg canvas{width:164px;height:164px}
+  body.tvMode #presentQr .qrLbl{font-size:16px}
+  body.tvMode #presentQr .qrSub{font-size:13px}
+  body.tvMode #overlayText{font-size:54px !important}
+  body.tvMode #overlayLogo{max-width:340px;max-height:170px}
+  body.tvMode #standby .clockBig{font-size:clamp(90px,16vw,220px)}
+  /* ปุ่มบนแถบควบคุมที่โฟกัสอยู่ (รีโมททีวีกดลูกศร) */
+  #presentControls button:focus-visible{outline:4px solid var(--accent2);outline-offset:3px}
+  button.tvOn{background:var(--accent) !important;color:#fff !important;border-color:var(--accent) !important}
+  /* ปุ่มเลื่อนภาพที่ขอบจอ — รีโมททีวีกดลูกศรซ้าย/ขวาโฟกัสถึง */
+  #edgePrev,#edgeNext{position:absolute;top:50%;transform:translateY(-50%);z-index:12;width:76px;height:76px;border-radius:50%;font-size:44px;line-height:1;background:rgba(16,20,28,.55);color:#fff;border:2px solid rgba(255,255,255,.25);display:none;align-items:center;justify-content:center;backdrop-filter:blur(6px)}
+  #edgePrev{left:22px}#edgeNext{right:22px}
+  body.presenting.showCursor #edgePrev,body.presenting.showCursor #edgeNext,
+  body.tvMode.showCursor #edgePrev,body.tvMode.showCursor #edgeNext{display:flex}
+  body.tvMode #edgePrev,body.tvMode #edgeNext{width:96px;height:96px;font-size:58px}
+  #edgePrev:focus-visible,#edgeNext:focus-visible{outline:5px solid var(--accent2);outline-offset:3px;background:rgba(16,20,28,.9)}
+
   #dropOverlay{position:fixed;inset:0;z-index:100;background:rgba(5,8,14,.85);display:none;place-items:center;pointer-events:none}
   #dropOverlay.on{display:grid}
   #dropOverlay .inner{border:3px dashed var(--accent2);border-radius:24px;padding:60px 90px;font-size:26px;font-weight:600;text-align:center}
@@ -219,9 +257,12 @@
           <button class="icon" id="pcPrev" title="ภาพก่อนหน้า (←)">⏮</button>
           <button class="icon" id="pcPlay" title="เล่น / หยุด (Space)">⏸</button>
           <button class="icon" id="pcNext" title="ภาพถัดไป (→)">⏭</button>
-          <button class="ghost" id="pcQr" title="เปิด/ปิด QR สแกนอัปโหลดรูปบนจอ">📱 QR</button>
-          <button class="ghost" id="pcExit" style="border-radius:999px">ออกจากโหมดโชว์ ✕</button>
+<button class="ghost" id="pcQr" title="เปิด/ปิด QR สแกนอัปโหลดรูปบนจอ">📱 QR</button>
+<button class="ghost" id="pcTv" title="โหมด Smart TV — ตัวหนังสือใหญ่ ใช้รีโมททีวีกดลูกศรได้">📺 ทีวี</button>
+<button class="ghost" id="pcExit" style="border-radius:999px">ออกจากโหมดโชว์ ✕</button>
         </div>
+        <button id="edgePrev" title="ภาพก่อนหน้า" aria-label="ภาพก่อนหน้า">‹</button>
+        <button id="edgeNext" title="ภาพถัดไป" aria-label="ภาพถัดไป">›</button>
         <div id="presentQr" class="hidden" title="สแกนด้วยกล้องมือถือเพื่ออัปโหลดรูปขึ้นจอนี้">
           <div class="qrImg" id="presentQrBox"></div>
           <div class="qrLbl">📱 สแกนส่งรูปขึ้นจอ</div>
@@ -906,6 +947,31 @@ function exitPresent(){
   if(document.fullscreenElement) document.exitFullscreen?.().catch(()=>{});
   els.pc.classList.add("hidden");
 }
+/* ---------- Smart TV ---------- */
+let tvMode = false, wakeLock = null;
+async function acquireWakeLock(){
+  try{ wakeLock = await navigator.wakeLock?.request("screen"); }catch(e){ wakeLock = null; }
+}
+async function releaseWakeLock(){ try{ await wakeLock?.release(); }catch(e){} wakeLock = null; }
+function setTvMode(on){
+  tvMode = !!on;
+  document.body.classList.toggle("tvMode", tvMode);
+  const b = $("pcTv"); if(b){ b.classList.toggle("tvOn", tvMode); b.textContent = tvMode ? "📺 ทีวี (เปิด)" : "📺 ทีวี"; }
+  if(tvMode){
+    if(!presenting) enterPresent();
+    acquireWakeLock(); showControlsBriefly();
+    setTimeout(()=>{ try{ $("pcExit")?.focus({preventScroll:true}); }catch(e){} }, 80);
+  } else {
+    releaseWakeLock();
+    try{ $("pcTv")?.blur?.(); }catch(e){}
+  }
+  reportState();
+}
+$("pcTv").addEventListener("click", e => { e.stopPropagation(); setTvMode(!tvMode); });
+/* ปุ่มเลื่อนภาพขอบจอ (รีโมททีวี/เมาส์) */
+$("edgeNext").addEventListener("click", e => { e.stopPropagation(); showItem(nextIndex(1),1); showControlsBriefly(); });
+$("edgePrev").addEventListener("click", e => { e.stopPropagation(); showItem(nextIndex(-1),-1); showControlsBriefly(); });
+document.addEventListener("visibilitychange", () => { if(!document.hidden && (tvMode || presenting)) acquireWakeLock(); });
 function showControlsBriefly(){
   if(!presenting) return;
   els.pc.classList.remove("hidden");
@@ -995,12 +1061,22 @@ $("stage").addEventListener("click",e=>{
 
 /* keyboard */
 document.addEventListener("keydown",e=>{
+  // รีโมท Smart TV: ปุ่มกลับ (Backspace/Escape) ออกจากโหมดทีวี/โชว์
+  if((e.key==="Backspace" || e.key==="Escape") && (tvMode || presenting)){
+    if(e.key==="Backspace") e.preventDefault();
+    if(tvMode && e.key==="Escape" && document.activeElement && document.activeElement.closest && document.activeElement.closest("#presentControls")){ /* อยู่ในแถบควบคุม ให้ Escape ออกทีวี */ }
+    else if(e.key==="Escape" && document.activeElement && document.activeElement.closest && document.activeElement.closest("#presentControls")){ /* ปล่อยให้ handler ปกติ */ }
+    if(e.key==="Backspace"){ if(tvMode) setTvMode(false); else exitPresent(); return; }
+  }
+  if((tvMode || presenting) && e.key==="ArrowUp"){ showControlsBriefly(); return; }
+  if((tvMode || presenting) && e.key==="ArrowDown"){ showControlsBriefly(); return; }
   if(e.target.matches("input,select,textarea")) return;
   if(e.code==="Space"){ e.preventDefault(); if(items.length) setPlaying(!playing); }
   else if(e.key==="ArrowRight") showItem(nextIndex(1),1);
   else if(e.key==="ArrowLeft") showItem(nextIndex(-1),-1);
   else if(e.key==="Home") showItem(0);
   else if(e.key==="End") showItem(items.length-1);
+  else if(e.key==="Enter" && (tvMode || presenting) && document.activeElement && document.activeElement.tagName==="BUTTON"){ /* ปุ่มที่โฟกัสถูกกดโดย Enter ของรีโมททีวี */ return; }
   else if(e.key.toLowerCase()==="f"){
     if(document.fullscreenElement) document.exitFullscreen?.().catch(()=>{});
     else document.documentElement.requestFullscreen?.().catch(()=>{});
@@ -1017,7 +1093,7 @@ async function reportState(){
   try{
     const it=current();
     await fetch("/api/state",{ method:"POST", headers:{ "Content-Type":"application/json" },
-      body: JSON.stringify({ name: it? it.name : null, index: currentIndex, count: items.length, playing, presenting, standby: standbyActive }) });
+      body: JSON.stringify({ name: it? it.name : null, index: currentIndex, count: items.length, playing, presenting, tv: tvMode, layout: els.layout ? els.layout.value : "single", fit: els.fit.value, standby: standbyActive }) });
   }catch(e){}
 }
 setInterval(reportState, 1000);
@@ -1049,6 +1125,29 @@ async function pollCommands(){
         break;
       }
       case "clear": clearAllItems(); break;
+      case "layout": {
+        const v = cmd.value || "single";
+        if(els.layout && ["single","grid2x1","grid2x2","grid3x2","grid1x3"].includes(v)){
+          els.layout.value = v; saveSettings();
+          if(items.length) showItem(Math.max(0,currentIndex));
+        }
+        break;
+      }
+      case "fit": {
+        const v = cmd.value || "contain";
+        if(["contain","cover","original"].includes(v)){
+          els.fit.value = v; saveSettings(); applySettings(false);
+          if(items.length) showItem(Math.max(0,currentIndex));
+        }
+        break;
+      }
+      case "tv": setTvMode(cmd.value !== "off"); break;
+      case "tvOn": setTvMode(true); break;
+      case "tvOff": setTvMode(false); break;
+      case "qrToggle": {
+        if(els.presentQrChk){ els.presentQrChk.checked = !els.presentQrChk.checked; saveSettings(); }
+        updatePresentQr(); break;
+      }
     }
     reportState();
   }catch(e){}
@@ -1195,4 +1294,3 @@ setInterval(pollUploaded, 4000);
 </script>
 </body>
 </html>
-if(els.layout) els.layout.addEventListener("change",()=>{ saveSettings(); if(items.length) showItem(Math.max(0,currentIndex)); });

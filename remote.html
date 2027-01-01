@@ -65,6 +65,28 @@
     <button id="btnPresent"><span class="ic">⛶</span>โหมดโชว์ขึ้นจอ</button>
     <button id="btnExit" class="danger"><span class="ic">✕</span>ออกจากโหมดโชว์</button>
   </div>
+  <div class="status" style="margin-bottom:12px">
+    <div style="font-weight:700;font-size:15px;margin-bottom:10px">🎨 รูปแบบโชว์ / ขนาดภาพ</div>
+    <label style="display:block;font-size:12px;color:#98a2b8;margin-bottom:5px">รูปแบบโชว์</label>
+    <select id="selLayoutR" style="width:100%;padding:14px;border-radius:12px;background:#1a2030;color:#eef1f8;border:1px solid #262e42;font-size:15px;font-family:inherit;margin-bottom:12px">
+      <option value="single">🖼️ ภาพเดี่ยวเต็มจอ</option>
+      <option value="grid2x1">▦ ตาราง 2 ภาพ (ซ้าย–ขวา)</option>
+      <option value="grid2x2">▦ ตาราง 4 ภาพ (2×2)</option>
+      <option value="grid3x2">▦ ตาราง 6 ภาพ (3×2)</option>
+      <option value="grid1x3">▦ แนวตั้ง 3 ภาพ (บน–ล่าง)</option>
+    </select>
+    <label style="display:block;font-size:12px;color:#98a2b8;margin-bottom:5px">ขนาดภาพ</label>
+    <select id="selFitR" style="width:100%;padding:14px;border-radius:12px;background:#1a2030;color:#eef1f8;border:1px solid #262e42;font-size:15px;font-family:inherit">
+      <option value="contain">พอดีจอ ไม่ตัดภาพ</option>
+      <option value="cover">เต็มจอ ตัดขอบทิ้ง</option>
+      <option value="original">ขนาดจริงตามไฟล์</option>
+    </select>
+    <div style="font-size:11px;color:#98a2b8;margin-top:8px;line-height:1.6">โหมดโชว์ขึ้นจอ/ทีวี ภาพเดี่ยวจะเต็มจอเสมอ — ตารางใช้ขนาดภาพนี้กับทุกช่อง</div>
+  </div>
+  <div class="grid2">
+    <button id="btnTv"><span class="ic">📺</span><span id="tvLabel">เปิดโหมด Smart TV</span></button>
+    <button id="btnQrTgl"><span class="ic">📱</span>สลับ QR บนจอ</button>
+  </div>
   <div class="grid2">
     <button id="btnClear" class="clearAll"><span class="ic">🗑</span>เคลียร์รูปทั้งหมด</button>
     <button id="btnShuffle"><span class="ic">🔀</span>สุ่มลำดับภาพ</button>
@@ -95,6 +117,21 @@ async function send(action, label){
     toast(j.ok ? ("ส่งแล้ว: " + label) : "ส่งคำสั่งไม่สำเร็จ");
   }catch(e){ toast("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้"); }
 }
+async function sendVal(action, value, label){
+  try{
+    const r = await fetch("/api/command", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ action, value }) });
+    const j = await r.json();
+    toast(j.ok ? ("ส่งแล้ว: " + label) : "ส่งคำสั่งไม่สำเร็จ");
+  }catch(e){ toast("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้"); }
+}
+$("selLayoutR").addEventListener("change", e => sendVal("layout", e.target.value, "รูปแบบโชว์: " + e.target.selectedOptions[0].textContent.trim()));
+$("selFitR").addEventListener("change", e => sendVal("fit", e.target.value, "ขนาดภาพ: " + e.target.selectedOptions[0].textContent.trim()));
+$("btnTv").onclick = async () => {
+  let on = true;
+  try{ const s = await (await fetch("/api/state", { cache:"no-store" })).json(); if (typeof s.tv === "boolean") on = !s.tv; }catch(e){}
+  sendVal("tv", on ? "on" : "off", on ? "เปิดโหมด Smart TV" : "ปิดโหมด Smart TV");
+};
+$("btnQrTgl").onclick = () => send("qrToggle", "สลับ QR บนจอ");
 $("btnNext").onclick = () => send("next", "ภาพถัดไป");
 $("btnPrev").onclick = () => send("prev", "ภาพก่อนหน้า");
 $("btnFirst").onclick = () => send("first", "ภาพแรก");
@@ -133,6 +170,10 @@ async function poll(){
       (s.serverTs ? " • อัปเดต " + new Date(s.serverTs).toLocaleTimeString("th-TH") + " น." : "");
     $("toggleIcon").textContent = s.playing ? "⏸" : "▶";
     $("toggleLabel").textContent = s.playing ? "หยุดชั่วคราว" : "เล่นต่อ";
+    if (s.layout && $("selLayoutR").value !== s.layout) $("selLayoutR").value = s.layout;
+    if (s.fit && $("selFitR").value !== s.fit) $("selFitR").value = s.fit;
+    $("tvLabel").textContent = s.tv ? "ปิดโหมด Smart TV" : "เปิดโหมด Smart TV";
+    if (s.tv) $("stateBadge").textContent = "📺 โหมด Smart TV";
   }catch(e){
     $("dot").classList.remove("on");
     $("connText").textContent = "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้";

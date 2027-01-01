@@ -29,7 +29,7 @@ const MEDIA_EXT = {
   ".webp": "image/webp", ".gif": "image/gif", ".svg": "image/svg+xml",
   ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime",
 };
-const ACTIONS = ["next", "prev", "toggle", "play", "pause", "first", "last", "present", "exit"];
+const ACTIONS = ["next", "prev", "toggle", "play", "pause", "first", "last", "present", "exit", "shuffle", "clear", "layout", "fit", "tv", "tvOn", "tvOff", "qrToggle"];
 
 let displayState = null;      // last state reported by the display page
 let pendingCommand = null;    // {action, ts}
@@ -170,7 +170,7 @@ const server = http.createServer((req, res) => {
     }
     if (p === "/api/command" && req.method === "POST") {
       return readBody(req, body => {
-        if (ACTIONS.includes(body.action)) pendingCommand = { action: body.action, ts: Date.now() };
+        if (ACTIONS.includes(body.action)) pendingCommand = { action: body.action, value: body.value || null, ts: Date.now() };
         sendJson(res, { ok: !!pendingCommand, command: pendingCommand });
       });
     }
