@@ -322,7 +322,7 @@
     <p>ใช้กล้องมือถือสแกน QR นี้ แล้วเลือกรูปจากมือถือได้เลย<br>รูปจะขึ้นโชว์บนจอนี้อัตโนมัติ</p>
     <div id="qrBox"></div>
     <div id="qrUrl"></div>
-    <div id="qrNote">⚠️ ตอนนี้เปิดเว็บผ่านเครื่องนี้โดยตรง (127.0.0.1) มือถือจะสแกนเข้าไม่ได้ — ให้เปิดเว็บผ่านลิงก์ Vercel (photo-display-bay.vercel.app) แล้ว QR จะใช้ได้กับมือถือครับ</div>
+    <div id="qrNote">รูปที่สแกนอัปโหลดจะถูกเก็บใน Cloudinary และขึ้นโชว์บนจอนี้อัตโนมัติ (เปิดหน้านี้ทิ้งไว้ที่เครื่องแสดงผล)</div>
     <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
       <button class="ghost" id="btnCopyQrUrl">📋 คัดลอกลิงก์อัปโหลด</button>
       <button class="primary" id="btnCloseQr">ปิด</button>
@@ -742,9 +742,9 @@ function renderPlaylist(){
     });
     card.querySelector(".delBtn").addEventListener("click",async()=>{
       const wasCurrent = i===currentIndex;
-      if(!it.fromFolder) URL.revokeObjectURL(it.url);
+      if(!it.fromFolder && !it.fromCloud && it.url && it.url.startsWith("blob:")) URL.revokeObjectURL(it.url);
       items.splice(i,1);
-      if(!it.demo && !it.fromFolder){ try{ await dbDelete(it.id); }catch(e){} }
+      if(!it.demo && !it.fromFolder && !it.fromCloud){ try{ await dbDelete(it.id); }catch(e){} }
       if(!items.length){ currentIndex=-1; showItem(0); setPlaying(false); }
       else if(wasCurrent){ showItem(Math.min(i,items.length-1)); }
       else if(i<currentIndex){ currentIndex--; }
@@ -961,6 +961,45 @@ $("btnCopyQrUrl").addEventListener("click", async () => {
 document.addEventListener("keydown", e => { if(e.key === "Escape") $("qrModal").classList.remove("on"); });
 // ตรวจไฟล์ใหม่จากมือถือ (โฟลเดอร์ uploads ผ่าน /api/photos) แล้วเอาขึ้นจออัตโนมัติ
 let uploadPollBusy = false;
+/* ===== Cloudinary: รูปจากมือถือเก็บในคลาวด์ ===== */
+const CLD_CLOUD = "frj2ixzd";
+const CLD_TAG = "photo-display";
+async function fetchCloudList(){
+  const out = [];
+  for (const rt of ["image", "video"]) {
+    try {
+      const r = await fetch("https://res.cloudinary.com/" + CLD_CLOUD + "/" + rt + "/list/" + CLD_TAG + ".json", { cache: "no-store" });
+      if (!r.ok) continue;
+      const data = await r.json();
+      for (const res of (data.resources || [])) {
+        out.push({ name: (res.public_id || "").split("/").pop() + "." + res.format, url: "https://res.cloudinary.com/" + CLD_CLOUD + "/" + rt + "/upload/" + res.public_id + "." + res.format, type: rt === "video" ? "video/mp4" : ("image/" + res.format), size: 0, created: res.created_at || "" });
+      }
+    } catch (e) {}
+  }
+  out.sort((a, b) => String(a.created).localeCompare(String(b.created)));
+  return out;
+}
+async function pollCloudPhotos(){
+  if (uploadPollBusy || standbyActive) return;
+  uploadPollBusy = true;
+  try {
+    const files = await fetchCloudList();
+    let added = 0;
+    for (const f of files) {
+      if (items.some(it => it.fromCloud && it.url === f.url)) continue;
+      items.push({ id: "cld-" + f.url, name: f.name, size: f.size, type: f.type, blob: null, url: f.url, fromCloud: true, demo: false });
+      added++;
+    }
+    if (added) {
+      buildShuffleQueue(); renderPlaylist(); updateStats(); applySettings(false);
+      els.empty.style.display = "none";
+      if (currentIndex < 0) showItem(0);
+      else if (playing) showItem(items.length - 1);
+    }
+  } catch (e) {}
+  uploadPollBusy = false;
+}
+setInterval(pollCloudPhotos, 5000);
 async function pollUploaded(){
   if(uploadPollBusy || standbyActive) return;
   uploadPollBusy = true;

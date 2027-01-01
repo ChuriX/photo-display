@@ -4,19 +4,14 @@
   "buildCommand": null,
   "outputDirectory": ".",
   "rewrites": [
-    {
-      "source": "/remote",
-      "destination": "/remote.html"
-    }
+    { "source": "/remote", "destination": "/remote.html" },
+    { "source": "/upload", "destination": "/upload.html" }
   ],
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
-        {
-          "key": "X-Content-Type-Options",
-          "value": "nosniff"
-        }
+        { "key": "X-Content-Type-Options", "value": "nosniff" }
       ]
     }
   ]

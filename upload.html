@@ -75,6 +75,11 @@
 
 <script>
 "use strict";
+/* Cloudinary: เก็บรูปบนคลาวด์ ใช้ได้ทั้งบน Vercel และเครื่องนี้ */
+const CLD_CLOUD = "frj2ixzd";
+const CLD_PRESET = "photo-display";
+const CLD_FOLDER = "photo-display";
+const CLD_TAG = "photo-display";
 const $ = id => document.getElementById(id);
 const fileInput = $("fileInput"), previewsEl = $("previews"), btnSend = $("btnSend");
 const statusEl = $("status"), barEl = $("bar"), barFill = $("barFill");
@@ -114,6 +119,34 @@ fileInput.addEventListener("change", e => { addFiles(e.target.files); e.target.v
 $("dropZone").addEventListener("drop", e => addFiles(e.dataTransfer.files));
 
 async function uploadOne(file, name, onProgress){
+async function uploadOne(file, name, onProgress){
+  try { return await uploadToCloudinary(file, name, onProgress); }
+  catch (e) { return uploadToLocal(file, name, onProgress); }
+}
+function uploadToCloudinary(file, name, onProgress){
+  return new Promise((resolve, reject) => {
+    const fd = new FormData();
+    fd.append("file", file, file.name);
+    fd.append("upload_preset", CLD_PRESET);
+    fd.append("folder", CLD_FOLDER);
+    fd.append("tags", CLD_TAG);
+    if (name) fd.append("context", "caption=" + name);
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "https://api.cloudinary.com/v1_1/" + CLD_CLOUD + "/auto/upload");
+    xhr.upload.onprogress = e => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    xhr.onload = () => {
+      try {
+        const j = JSON.parse(xhr.responseText || "{}");
+        if (xhr.status >= 200 && xhr.status < 300 && j.secure_url) {
+          resolve({ ok: true, name: j.display_name || j.original_filename || file.name, file: j.public_id, url: j.secure_url, type: j.resource_type === "video" ? "video/mp4" : ("image/" + (j.format || "jpeg")), size: j.bytes || file.size, fromCloud: true });
+        } else reject(new Error((j.error && j.error.message) || ("Cloudinary HTTP " + xhr.status)));
+      } catch (err) { reject(err); }
+    };
+    xhr.onerror = () => reject(new Error("เชื่อมต่อ Cloudinary ไม่ได้"));
+    xhr.send(fd);
+  });
+}
+function uploadToLocal(file, name, onProgress){
   return new Promise((resolve, reject) => {
     const fd = new FormData();
     fd.append("file", file, file.name);
@@ -172,9 +205,7 @@ function addQueueItem(res){
 }
 async function refreshQueue(){
   try {
-    const r = await fetch("/api/photos", { cache: "no-store" });
-    const data = await r.json();
-    const files = (data.files || []).filter(f => f.fromUpload);
+    const files = await fetchCloudList();
     const list = $("queueList");
     if (!files.length) { list.innerHTML = '<div style="color:#5b657d;font-size:13px;padding:6px 0">ยังไม่มีรายการ</div>'; return; }
     list.innerHTML = "";
@@ -187,6 +218,21 @@ async function refreshQueue(){
       list.appendChild(row);
     });
   } catch (e) {}
+}
+async function fetchCloudList(){
+  const out = [];
+  for (const rt of ["image", "video"]) {
+    try {
+      const r = await fetch("https://res.cloudinary.com/" + CLD_CLOUD + "/" + rt + "/list/" + CLD_TAG + ".json", { cache: "no-store" });
+      if (!r.ok) continue;
+      const data = await r.json();
+      for (const res of (data.resources || [])) {
+        out.push({ name: (res.public_id || "").split("/").pop() + "." + res.format, url: "https://res.cloudinary.com/" + CLD_CLOUD + "/" + rt + "/upload/" + res.public_id + "." + res.format, type: rt === "video" ? "video/mp4" : ("image/" + res.format), size: 0, created: res.created_at || "" });
+      }
+    } catch (e) {}
+  }
+  out.sort((a, b) => String(a.created).localeCompare(String(b.created)));
+  return out;
 }
 function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c])); }
 refreshQueue();
